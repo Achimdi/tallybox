@@ -64,7 +64,6 @@ describe('checkOrder', () => {
         { itemId: 'para', name: 'Paracetamol', available: 10, requested: 11 },
         { itemId: 'water', name: 'Water', available: 0, requested: 1 },
       ],
-      supplyProblems: [],
     })
   })
 

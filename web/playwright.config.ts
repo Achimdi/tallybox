@@ -18,13 +18,15 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   // Chrome (Android phone and desktop), Firefox, and Safari's engine on an
-  // iPhone. Windows Smart App Control can refuse to load a freshly downloaded
-  // WebKit, so the iPhone run is on in CI (Linux) and locally only on request:
-  // E2E_WEBKIT=1 npm run test:e2e
+  // iPhone. Windows Smart App Control can refuse to start the downloaded
+  // Firefox and WebKit, so those run in CI (Linux) and locally only on request:
+  // E2E_FIREFOX=1 or E2E_WEBKIT=1 npm run test:e2e
   projects: [
     { name: 'phone', use: { ...devices['Pixel 7'] } },
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    ...(isCI || process.env.E2E_FIREFOX
+      ? [{ name: 'firefox', use: { ...devices['Desktop Firefox'] } }]
+      : []),
     ...(isCI || process.env.E2E_WEBKIT
       ? [{ name: 'iphone', use: { ...devices['iPhone 14'] } }]
       : []),

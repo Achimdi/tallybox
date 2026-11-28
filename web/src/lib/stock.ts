@@ -11,22 +11,34 @@ export function stockStatus(quantity: number, lowStockLevel: number): StockStatu
 }
 
 /**
- * How many of an item can be sold, in words, for lists and chips.
- * Own stock reads "24 in stock"; when shared supplies limit it, "964 can be sold".
- * Items that count nothing have no status.
+ * An item's stock in words, for lists, cards and chips. Own stock comes first:
+ * it is the only thing that can stop a sale ("Out of stock", "Low: 4 left",
+ * "24 in stock"). Shared supplies only warn ("Supplies out", "Supplies low: 4",
+ * "Supplies for 961"): the item stays on sale whatever they say. Items that
+ * count nothing have no status.
  */
 export function availabilityLabel(item: {
   available: number | null
+  suppliesCover: number | null
   lowStockLevel: number
-  supplies: readonly unknown[]
+  /** Word for own stock, like "packs". Default: "in stock". */
+  unit?: string
 }): { status: StockStatus | null; label: string } {
-  if (item.available === null) return { status: null, label: 'No stock count' }
-  const status = stockStatus(item.available, item.lowStockLevel)
-  if (status === 'out_of_stock') return { status, label: 'Out of stock' }
-  if (status === 'low_stock') return { status, label: `Low: ${item.available} left` }
-  return {
-    status,
-    label:
-      item.supplies.length > 0 ? `${item.available} can be sold` : `${item.available} in stock`,
+  const { available, suppliesCover, lowStockLevel } = item
+  if (available !== null) {
+    const status = stockStatus(available, lowStockLevel)
+    if (status === 'out_of_stock') return { status, label: 'Out of stock' }
+    if (status === 'low_stock') return { status, label: `Low: ${available} left` }
   }
+  if (suppliesCover !== null && suppliesCover <= lowStockLevel) {
+    return {
+      status: 'low_stock',
+      label: suppliesCover === 0 ? 'Supplies out' : `Supplies low: ${suppliesCover}`,
+    }
+  }
+  if (available !== null) {
+    return { status: 'in_stock', label: `${available} ${item.unit ?? 'in stock'}` }
+  }
+  if (suppliesCover !== null) return { status: 'in_stock', label: `Supplies for ${suppliesCover}` }
+  return { status: null, label: 'No stock count' }
 }

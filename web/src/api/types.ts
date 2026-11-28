@@ -140,10 +140,15 @@ export interface Item {
   /** Shared supplies each unit sold uses, for example 1 bottle and 1 cap. */
   supplies: ItemSupplyUse[]
   /**
-   * How many can be sold now: the lowest of own stock and each supply ÷ units
-   * per sale. Null when nothing limits it (the item counts nothing).
+   * How many can be sold now: the item's own stock. Shared supplies never limit
+   * a sale. Null when nothing limits it (it doesn't count its own stock).
    */
   available: number | null
+  /**
+   * How many sales its shared supplies cover: the lowest of each supply ÷ units
+   * per sale. For warnings only. Null when it uses no supplies.
+   */
+  suppliesCover: number | null
   lowStockLevel: number
   /** False means archived: not sold, hidden from staff. */
   active: boolean
@@ -451,10 +456,10 @@ export interface CreateOrderInput {
 export interface OrdersApi {
   /**
    * Confirms an order: checks payment was confirmed and stock for every line,
-   * takes names and prices from the item list, reduces stock. Throws
-   * payment_not_confirmed, insufficient_stock (details.problems for own stock,
-   * details.supplyProblems for shared supplies) or
-   * item_unavailable (details.names).
+   * takes names and prices from the item list, reduces stock. Shared supplies
+   * never refuse a sale: each takes what is counted and stops at 0. Throws
+   * payment_not_confirmed, insufficient_stock (details.problems: items whose
+   * own stock is short) or item_unavailable (details.names).
    */
   create(input: CreateOrderInput): Promise<Order>
   /** Today's orders taken by the signed-in person, newest first. */
@@ -490,7 +495,7 @@ export interface HeldOrderLine {
   /** Current details of the item, for display. A hold stores only item and quantity. */
   name: string
   unitPrice: number
-  /** How many can be sold now. Null when nothing limits it. */
+  /** How many can be sold now (own stock). Null when nothing limits it. */
   available: number | null
   active: boolean
 }

@@ -323,7 +323,7 @@ export default function LandingPage() {
                 points={[
                   'Link any item to one or more supplies',
                   'Each sale takes its share automatically',
-                  'Warnings before a supply runs out',
+                  'Low-supply warnings that never stop a sale',
                 ]}
                 visual={<SuppliesPreview className="w-full max-w-sm" />}
               />

@@ -3,14 +3,14 @@ import { StatusChip } from '@/components/StatusChip'
 import { availabilityLabel } from '@/lib/stock'
 
 /**
- * How many of an item can be sold: plain text when all is well, a chip with an
- * icon when stock is low or out (so status never relies on colour alone).
+ * An item's stock: plain text when all is well, a chip with an icon when its
+ * own stock or its supplies are low or out (status never relies on colour alone).
  */
 export function StockLabel({
   item,
   chip = false,
 }: {
-  item: Pick<Item, 'available' | 'lowStockLevel' | 'supplies'>
+  item: Pick<Item, 'available' | 'suppliesCover' | 'lowStockLevel'>
   chip?: boolean
 }) {
   const { status, label } = availabilityLabel(item)

@@ -8,6 +8,11 @@ import type { CartLine } from './orders'
  *     of one or more supplies,
  *   - both, or neither (not tracked, for example food made to order).
  *
+ * Supplies are counted, never a limit: an item that uses them can always be
+ * sold (only its own stock can stop a sale). When a supply runs short, a sale
+ * takes what is counted and the count stops at 0, so it never goes negative
+ * and a later restock owes nothing. The screens warn when a supply is low.
+ *
  * Pure functions, used by the screens, the mock data layer and (in SQL) the
  * database, so every place agrees on what can be sold.
  */
@@ -57,32 +62,38 @@ export function validSupplyUses(uses: readonly SupplyUse[]): boolean {
   )
 }
 
-/** How many of a supply allow selling, given units per sale. Archived or missing supplies allow none. */
-function salesFromSupply(
-  use: SupplyUse,
-  suppliesById: ReadonlyMap<string, SupplyFacts>,
-  alreadyUsed = 0,
-): number {
+/** How many sales a supply covers, given units per sale. Archived or missing supplies cover none. */
+function salesFromSupply(use: SupplyUse, suppliesById: ReadonlyMap<string, SupplyFacts>): number {
   const supply = suppliesById.get(use.supplyId)
   if (!supply || !supply.active) return 0
-  return Math.floor(Math.max(0, supply.quantity - alreadyUsed) / use.unitsPerSale)
+  return Math.floor(Math.max(0, supply.quantity) / use.unitsPerSale)
 }
 
 /**
- * How many of an item can be sold now: the lowest of its own stock (if it counts
- * it) and, for each supply it uses, supply quantity ÷ units per sale, rounded down.
- * Null when nothing limits it (neither own stock nor supplies).
+ * How many of an item can be sold now: its own stock, if it counts it. Shared
+ * supplies never limit a sale. Null when nothing limits it.
  */
 export function availableToSell(
-  item: SellableFacts,
+  item: Pick<SellableFacts, 'tracksOwnStock' | 'quantity'>,
+): number | null {
+  return item.tracksOwnStock ? Math.max(0, item.quantity) : null
+}
+
+/**
+ * How many sales the counted supplies cover: for each supply the item uses,
+ * supply quantity ÷ units per sale, rounded down, and the lowest of those.
+ * Only for warnings ("Supplies low"), never a limit. Null when it uses none.
+ */
+export function suppliesCover(
+  item: Pick<SellableFacts, 'supplies'>,
   suppliesById: ReadonlyMap<string, SupplyFacts>,
 ): number | null {
-  let limit: number | null = item.tracksOwnStock ? Math.max(0, item.quantity) : null
+  let cover: number | null = null
   for (const use of item.supplies) {
     const fromSupply = salesFromSupply(use, suppliesById)
-    limit = limit === null ? fromSupply : Math.min(limit, fromSupply)
+    cover = cover === null ? fromSupply : Math.min(cover, fromSupply)
   }
-  return limit
+  return cover
 }
 
 /** What a cart needs from each supply, all lines added up. */
@@ -101,29 +112,20 @@ export function supplyNeeds(
   return needs
 }
 
-/**
- * How many more of an item fit in the cart, counting what the other lines
- * already use from shared supplies. Null when nothing limits it.
- */
+/** How many more of an item fit in the cart: its own stock less what is in the cart. Null: no limit. */
 export function roomInCart(
   itemId: string,
   lines: readonly CartLine[],
   itemsById: ReadonlyMap<string, SellableFacts>,
-  suppliesById: ReadonlyMap<string, SupplyFacts>,
 ): number | null {
   const item = itemsById.get(itemId)
   if (!item) return 0
+  if (!item.tracksOwnStock) return null
   const inCart = lines.find((line) => line.itemId === itemId)?.quantity ?? 0
-  const needs = supplyNeeds(lines, itemsById)
-  let room: number | null = item.tracksOwnStock ? Math.max(0, item.quantity - inCart) : null
-  for (const use of item.supplies) {
-    const fromSupply = salesFromSupply(use, suppliesById, needs.get(use.supplyId) ?? 0)
-    room = room === null ? fromSupply : Math.min(room, fromSupply)
-  }
-  return room
+  return Math.max(0, item.quantity - inCart)
 }
 
-export interface SupplyProblem {
+export interface SupplyShortfall {
   supplyId: string
   name: string
   unit: string | null
@@ -133,13 +135,16 @@ export interface SupplyProblem {
   itemNames: string[]
 }
 
-/** Supplies the cart needs more of than there is, after adding up every line. */
-export function supplyProblems(
+/**
+ * Supplies the cart uses more of than are counted, after adding up every line.
+ * A warning only: the sale still goes through and the count stops at 0.
+ */
+export function supplyShortfalls(
   lines: readonly CartLine[],
   itemsById: ReadonlyMap<string, SellableFacts>,
   suppliesById: ReadonlyMap<string, SupplyFacts>,
-): SupplyProblem[] {
-  const problems: SupplyProblem[] = []
+): SupplyShortfall[] {
+  const problems: SupplyShortfall[] = []
   for (const [supplyId, needed] of supplyNeeds(lines, itemsById)) {
     const supply = suppliesById.get(supplyId)
     const available = supply && supply.active ? Math.max(0, supply.quantity) : 0
@@ -165,14 +170,14 @@ export function joinNames(names: readonly string[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 }
 
-/** "Not enough 300 ml bottle: 30 needed, 15 left. Coke and Apple juice use it." */
-export function describeSupplyProblem(problem: SupplyProblem): string {
-  const left = problem.available === 0 ? 'none left' : `${problem.available} left`
+/** "300 ml bottle: 30 needed, 15 counted. Coke and Apple juice use it." */
+export function describeSupplyShortfall(problem: SupplyShortfall): string {
+  const left = problem.available === 0 ? 'none counted' : `${problem.available} counted`
   const users =
     problem.itemNames.length === 0
       ? ''
       : ` ${joinNames(problem.itemNames)} ${problem.itemNames.length === 1 ? 'uses' : 'use'} it.`
-  return `Not enough ${problem.name}: ${problem.needed} needed, ${left}.${users}`
+  return `${problem.name}: ${problem.needed} needed, ${left}.${users}`
 }
 
 /** One deduction from a supply, caused by one order line. Each becomes its own ledger entry. */
@@ -182,18 +187,33 @@ export interface SupplyDeduction {
   quantity: number
 }
 
-/** The supply deductions for a priced, checked cart, line by line. */
+/**
+ * What a confirmed cart takes from each supply, line by line (each line's
+ * supplies in id order, like the database). A supply gives only what is
+ * counted: once it reaches 0 the rest of the sale takes nothing from it.
+ * Lines that take nothing from a supply have no deduction.
+ */
 export function supplyDeductions(
   lines: readonly CartLine[],
   itemsById: ReadonlyMap<string, SellableFacts>,
+  suppliesById: ReadonlyMap<string, SupplyFacts>,
 ): SupplyDeduction[] {
-  return lines.flatMap((line) =>
-    (itemsById.get(line.itemId)?.supplies ?? []).map((use) => ({
-      supplyId: use.supplyId,
-      itemId: line.itemId,
-      quantity: line.quantity * use.unitsPerSale,
-    })),
-  )
+  const left = new Map<string, number>()
+  const deductions: SupplyDeduction[] = []
+  for (const line of lines) {
+    const uses = [...(itemsById.get(line.itemId)?.supplies ?? [])].sort((a, b) =>
+      a.supplyId < b.supplyId ? -1 : a.supplyId > b.supplyId ? 1 : 0,
+    )
+    for (const use of uses) {
+      const counted =
+        left.get(use.supplyId) ?? Math.max(0, suppliesById.get(use.supplyId)?.quantity ?? 0)
+      const taken = Math.min(counted, line.quantity * use.unitsPerSale)
+      left.set(use.supplyId, counted - taken)
+      if (taken > 0)
+        deductions.push({ supplyId: use.supplyId, itemId: line.itemId, quantity: taken })
+    }
+  }
+  return deductions
 }
 
 /** How an item counts stock, in words, for item screens. */

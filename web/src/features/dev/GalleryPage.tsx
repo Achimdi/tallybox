@@ -280,6 +280,16 @@ export default function GalleryPage() {
               }
             />
           ))}
+          {/* Shared supplies only warn: an item whose supplies ran out stays on sale. */}
+          <ItemCard
+            name="Coke 300ml (bottles ran out)"
+            price={50000}
+            currency={CURRENCY}
+            available={null}
+            suppliesCover={0}
+            lowStockLevel={10}
+            onAdd={() => undefined}
+          />
         </div>
         <Row>
           <QuantityStepper value={quantity} onChange={setQuantity} label="Quantity" max={5} />

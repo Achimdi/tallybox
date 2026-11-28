@@ -20,7 +20,7 @@ import {
   type PaymentMethod,
   type StockProblem,
 } from '@/domain/orders'
-import { describeSupplyProblem, type SupplyProblem } from '@/domain/supplies'
+import { describeSupplyShortfall } from '@/domain/supplies'
 import { useSessionUser } from '@/features/auth/session'
 import { toAppError, type AppError } from '@/lib/errors'
 import { formatMoney } from '@/lib/money'
@@ -72,7 +72,8 @@ export function CartPanel({ items, supplies, onDone }: CartPanelProps) {
     }
   })
   const total = lines.reduce((sum, line) => sum + line.lineTotal, 0)
-  const hasProblems = lines.some((line) => line.problem !== null) || stock.supplyProblems.length > 0
+  // Shared supplies never block: only missing items and short own stock do.
+  const hasProblems = lines.some((line) => line.problem !== null)
   const empty = cart.lines.length === 0
   const busy = createOrder.isPending || saveHeld.isPending
 
@@ -141,7 +142,6 @@ export function CartPanel({ items, supplies, onDone }: CartPanelProps) {
   }
 
   const problems = error?.details?.problems as StockProblem[] | undefined
-  const shortSupplies = error?.details?.supplyProblems as SupplyProblem[] | undefined
   const unavailableNames = error?.details?.names as string[] | undefined
   const referenceLabel = cart.paymentMethod ? REFERENCE_LABEL[cart.paymentMethod] : null
 
@@ -155,15 +155,10 @@ export function CartPanel({ items, supplies, onDone }: CartPanelProps) {
         />
       ) : null}
 
-      {error?.code === 'insufficient_stock' && (problems?.length || shortSupplies?.length) ? (
+      {error?.code === 'insufficient_stock' && problems?.length ? (
         <Banner
           tone="error"
-          title={[
-            problems?.length ? describeStockProblems(problems) : null,
-            ...(shortSupplies ?? []).map(describeSupplyProblem),
-          ]
-            .filter(Boolean)
-            .join(' ')}
+          title={describeStockProblems(problems)}
           description="Stock changed while you were selling. Lower the quantity or remove an item, then confirm again."
         />
       ) : error?.code === 'item_unavailable' && unavailableNames ? (
@@ -176,11 +171,11 @@ export function CartPanel({ items, supplies, onDone }: CartPanelProps) {
         <ErrorBanner error={error} />
       )}
 
-      {!error && stock.supplyProblems.length > 0 ? (
+      {!error && stock.supplyShortfalls.length > 0 ? (
         <Banner
-          tone="error"
-          title={stock.supplyProblems.map(describeSupplyProblem).join(' ')}
-          description="These items share a supply. Lower a quantity or remove an item."
+          tone="warning"
+          title={stock.supplyShortfalls.map(describeSupplyShortfall).join(' ')}
+          description="You can still confirm. The count stops at 0; record a restock when more arrive."
         />
       ) : null}
 

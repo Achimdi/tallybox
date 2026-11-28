@@ -58,7 +58,7 @@ test('drinks sold share the bottles, and a void puts them back', async ({ page }
   // Two Coke, one Fanta and one apple juice: four bottles from one shared supply.
   await page.goto('/owner/new-order')
   const coke = page.getByRole('button', { name: /^Add Coke 300ml/ })
-  await expect(coke).toContainText(`${before} can be sold`)
+  await expect(coke).toContainText(`Supplies for ${before}`)
   await expect(page.getByRole('button', { name: /^Add Jollof rice/ })).toContainText(
     'No stock count',
   )
@@ -116,7 +116,7 @@ test('owner adds a supply and makes an item use it', async ({ page }) => {
     .selectOption({ label: 'Takeaway pack (12 left)' })
   await page.getByRole('button', { name: 'Save changes' }).click()
 
-  await expect(page.getByText('12 can be sold')).toBeVisible()
+  await expect(page.getByText('Supplies for 12')).toBeVisible()
   await expect(page.getByText(/Not counted → Shared supplies: 1 × Takeaway pack/)).toBeVisible()
 })
 

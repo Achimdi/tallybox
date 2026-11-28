@@ -166,6 +166,14 @@ export default function ItemDetailPage() {
               {item.available === null ? 'No limit' : item.available}
             </span>
           </Detail>
+          {item.suppliesCover !== null ? (
+            <Detail label="Supplies cover">
+              <span className="tabular-nums">
+                {item.suppliesCover === 1 ? '1 sale' : `${item.suppliesCover} sales`}
+              </span>
+              <span className="text-ink-muted"> · never stops a sale</span>
+            </Detail>
+          ) : null}
           {item.tracksOwnStock ? (
             <Detail label="Own stock">
               <span className="tabular-nums">{item.quantity}</span>

@@ -231,7 +231,7 @@ export function createOrdersApi(
       if (!check.ok) {
         return new AppError('insufficient_stock', {
           cause: refusal,
-          details: { problems: check.problems, supplyProblems: check.supplyProblems },
+          details: { problems: check.problems },
         })
       }
     } catch {
@@ -239,8 +239,7 @@ export function createOrdersApi(
     }
     return new AppError(refusal.code, {
       cause: refusal,
-      details:
-        refusal.code === 'item_unavailable' ? { names: [] } : { problems: [], supplyProblems: [] },
+      details: refusal.code === 'item_unavailable' ? { names: [] } : { problems: [] },
     })
   }
 

@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { checkOrder, type StockFacts } from './orders'
 import {
   availableToSell,
-  describeSupplyProblem,
+  describeSupplyShortfall,
   joinNames,
   roomInCart,
   stockModeLabel,
+  suppliesCover,
   supplyNeeds,
   validSupplyUses,
   type SupplyFacts,
@@ -51,15 +52,18 @@ const items = new Map<string, StockFacts>([
 ])
 
 describe('what can be sold', () => {
-  it('is the lowest of own stock and each supply ÷ units per sale', () => {
-    expect(availableToSell(items.get('coke')!, supplies)).toBe(1000)
-    expect(availableToSell(items.get('apple')!, supplies)).toBe(800)
-    expect(availableToSell(items.get('crate')!, supplies)).toBe(83) // 1000 ÷ 12, rounded down
+  it("is the item's own stock, never limited by shared supplies", () => {
+    expect(availableToSell(items.get('apple')!)).toBe(800)
+    // Supplies only: nothing limits it.
+    expect(availableToSell(items.get('coke')!)).toBeNull()
+    expect(availableToSell(items.get('rice')!)).toBeNull()
   })
 
-  it('is unlimited for items that count nothing, and none for archived supplies', () => {
-    expect(availableToSell(items.get('rice')!, supplies)).toBeNull()
-    expect(availableToSell(items.get('stale')!, supplies)).toBe(0)
+  it('reports how many sales the supplies cover, as a warning only', () => {
+    expect(suppliesCover(items.get('coke')!, supplies)).toBe(1000)
+    expect(suppliesCover(items.get('crate')!, supplies)).toBe(83) // 1000 ÷ 12, rounded down
+    expect(suppliesCover(items.get('stale')!, supplies)).toBe(0) // archived supply
+    expect(suppliesCover(items.get('rice')!, supplies)).toBeNull() // uses none
   })
 })
 
@@ -70,7 +74,7 @@ describe('a cart sharing supplies', () => {
     { itemId: 'fanta', quantity: 10 },
   ]
 
-  it('adds up every line before checking: 30 drinks use 30 bottles', () => {
+  it('adds up every line: 30 drinks use 30 bottles', () => {
     expect(supplyNeeds(cart, items)).toEqual(
       new Map([
         ['bottle', 30],
@@ -93,43 +97,68 @@ describe('a cart sharing supplies', () => {
     }
   })
 
-  it('leaves less room for other drinks once the cart uses the bottles', () => {
-    const few = new Map(supplies)
-    few.set('bottle', { ...supplies.get('bottle')!, quantity: 25 })
-    expect(roomInCart('fanta', cart.slice(0, 2), items, few)).toBe(5)
-    expect(roomInCart('apple', cart.slice(0, 2), items, few)).toBe(5)
-    expect(roomInCart('rice', cart, items, few)).toBeNull()
-  })
-
-  it('refuses a cart needing more of a supply than is left, naming the items that share it', () => {
+  it('still sells when a supply runs short, taking only what is counted (never below 0)', () => {
     const few = new Map(supplies)
     few.set('bottle', { ...supplies.get('bottle')!, quantity: 15 })
     const check = checkOrder(cart, items, few)
-    expect(check).toMatchObject({ ok: false, reason: 'insufficient_stock', problems: [] })
-    if (!check.ok && check.reason === 'insufficient_stock') {
-      expect(check.supplyProblems).toEqual([
-        {
-          supplyId: 'bottle',
-          name: '300 ml bottle',
-          unit: 'bottle',
-          needed: 30,
-          available: 15,
-          itemNames: ['Coke', 'Apple juice', 'Fanta'],
-        },
+    expect(check.ok).toBe(true)
+    if (check.ok) {
+      // 15 bottles left: Coke takes 10, Apple juice the last 5, Fanta none.
+      expect(check.supplyDeductions).toEqual([
+        { supplyId: 'bottle', itemId: 'coke', quantity: 10 },
+        { supplyId: 'cap', itemId: 'coke', quantity: 10 },
+        { supplyId: 'bottle', itemId: 'apple', quantity: 5 },
+        { supplyId: 'cap', itemId: 'fanta', quantity: 10 },
       ])
-      expect(describeSupplyProblem(check.supplyProblems[0]!)).toBe(
-        'Not enough 300 ml bottle: 30 needed, 15 left. Coke, Apple juice and Fanta use it.',
-      )
     }
   })
 
-  it("says whether it is the item's own stock or a shared supply that is short", () => {
+  it('still sells when a supply has run out, taking nothing from it', () => {
+    const none = new Map(supplies)
+    none.set('bottle', { ...supplies.get('bottle')!, quantity: 0 })
+    none.set('cap', { ...supplies.get('cap')!, quantity: 0 })
+    const check = checkOrder([{ itemId: 'coke', quantity: 3 }], items, none)
+    expect(check).toMatchObject({ ok: true, total: 150000, supplyDeductions: [] })
+  })
+
+  it('never limits the cart by supplies, only by own stock', () => {
+    const few = new Map(supplies)
+    few.set('bottle', { ...supplies.get('bottle')!, quantity: 25 })
+    expect(roomInCart('fanta', cart.slice(0, 2), items)).toBeNull()
+    expect(roomInCart('apple', cart.slice(0, 2), items)).toBe(790)
+    expect(roomInCart('rice', cart, items)).toBeNull()
+  })
+
+  it("refuses only when an item's own stock is short", () => {
     const check = checkOrder([{ itemId: 'apple', quantity: 801 }], items, supplies)
-    expect(check).toMatchObject({
+    expect(check).toEqual({
+      ok: false,
       reason: 'insufficient_stock',
-      problems: [{ itemId: 'apple', available: 800, requested: 801 }],
-      supplyProblems: [],
+      problems: [{ itemId: 'apple', name: 'Apple juice', available: 800, requested: 801 }],
     })
+  })
+
+  it('warns when the cart uses more of a supply than is counted, naming the items that share it', () => {
+    expect(
+      describeSupplyShortfall({
+        supplyId: 'bottle',
+        name: '300 ml bottle',
+        unit: 'bottle',
+        needed: 30,
+        available: 15,
+        itemNames: ['Coke', 'Apple juice', 'Fanta'],
+      }),
+    ).toBe('300 ml bottle: 30 needed, 15 counted. Coke, Apple juice and Fanta use it.')
+    expect(
+      describeSupplyShortfall({
+        supplyId: 'bottle',
+        name: '300 ml bottle',
+        unit: 'bottle',
+        needed: 2,
+        available: 0,
+        itemNames: ['Coke'],
+      }),
+    ).toBe('300 ml bottle: 2 needed, none counted. Coke uses it.')
   })
 
   it('never limits items that count nothing', () => {

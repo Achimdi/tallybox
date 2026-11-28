@@ -19,7 +19,7 @@ const ITEMS = [
   { name: 'Paracetamol', price: '₦450', left: '48 in stock' },
   { name: 'Malt drink', price: '₦600', left: '36 in stock' },
   { name: 'Baby wipes', price: '₦1,800', left: 'Low: 4 left', low: true },
-  { name: 'Coke 300ml', price: '₦500', left: '961 can be sold' },
+  { name: 'Coke 300ml', price: '₦500', left: 'Supplies for 961' },
 ] as const
 
 /** A phone showing New order: items, prices and a cart bar. */

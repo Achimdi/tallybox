@@ -4,7 +4,7 @@
 
 begin;
 
-select plan(58);
+select plan(57);
 
 -- Business A: owner, two staff. Business B: owner.
 select tests.create_user('owner-a@a.test', '{"role":"owner","business_id":"b0000000-0000-0000-0000-00000000000a"}', 'aaaaaaaa-0000-0000-0000-0000000000a1');
@@ -133,13 +133,7 @@ select throws_ok(
        'cash', null, true, null, null, null) $$,
   'P0001', 'insufficient_stock', 'more than an item''s own stock is refused'
 );
-select throws_ok(
-  $$ select public.create_order(gen_random_uuid(),
-       '[{"item_id":"c0000000-0000-0000-0000-000000000001","quantity":500},
-         {"item_id":"c0000000-0000-0000-0000-000000000002","quantity":471}]',
-       'cash', null, true, null, null, null) $$,
-  'P0001', 'insufficient_stock', 'lines that each fit but together need more of a supply are refused'
-);
+-- Shared supplies never refuse a sale: see 110_supplies_never_block.sql.
 select is(
   (select quantity from public.supplies where id = 'd0000000-0000-0000-0000-000000000001'),
   970,

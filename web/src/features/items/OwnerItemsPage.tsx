@@ -17,9 +17,14 @@ type View = 'on_sale' | 'low' | 'archived'
 const ALL = '__all__'
 
 /** The owner's item list: search, category, low stock and archived. */
-/** Low when what can be sold is at or below the item's low-stock level. Uncounted items never are. */
+/**
+ * Low when its own stock, or what its shared supplies cover, is at or below
+ * the item's low-stock level. Uncounted items never are.
+ */
 function isLow(item: Item): boolean {
-  return item.available !== null && item.available <= item.lowStockLevel
+  return [item.available, item.suppliesCover].some(
+    (count) => count !== null && count <= item.lowStockLevel,
+  )
 }
 
 export default function OwnerItemsPage() {

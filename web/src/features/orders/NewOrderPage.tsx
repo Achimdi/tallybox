@@ -135,8 +135,8 @@ export default function NewOrderPage() {
               price={item.price}
               currency={currency}
               available={stock.capFor(item.id)}
+              suppliesCover={item.suppliesCover}
               lowStockLevel={item.lowStockLevel}
-              shared={item.supplies.length > 0}
               inCart={inCart.get(item.id) ?? 0}
               onAdd={() => add(item.id, capOrMax(stock.capFor(item.id)))}
             />

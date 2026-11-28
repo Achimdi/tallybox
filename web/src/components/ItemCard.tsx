@@ -1,5 +1,5 @@
 import { cn } from '@/lib/cn'
-import { stockStatus } from '@/lib/stock'
+import { availabilityLabel } from '@/lib/stock'
 import { Money } from './Money'
 import { StatusChip } from './StatusChip'
 
@@ -9,13 +9,13 @@ interface ItemCardProps {
   price: number
   currency: string
   /**
-   * How many can be sold (with what is already in the cart). For items using
-   * shared supplies this is limited by the supplies. Null: not counted, no limit.
+   * How many can be sold (with what is already in the cart): the item's own
+   * stock. Null: it doesn't count its own stock, so nothing limits it.
    */
   available: number | null
+  /** How many sales its shared supplies cover, for a warning only. Null: uses none. */
+  suppliesCover?: number | null
   lowStockLevel: number
-  /** True when shared supplies limit it: the count reads "can be sold" instead of "in stock". */
-  shared?: boolean
   unit?: string
   /** How many of this item are already in the cart. */
   inCart?: number
@@ -24,21 +24,24 @@ interface ItemCardProps {
   className?: string
 }
 
-/** An item in the selling grid: name, price and stock. Out-of-stock items cannot be tapped. */
+/**
+ * An item in the selling grid: name, price and stock. Items out of their own
+ * stock cannot be tapped; low or empty shared supplies only show a warning.
+ */
 export function ItemCard({
   name,
   price,
   currency,
   available,
+  suppliesCover = null,
   lowStockLevel,
-  shared = false,
   unit,
   inCart = 0,
   onAdd,
   className,
 }: ItemCardProps) {
-  const status = available === null ? null : stockStatus(available, lowStockLevel)
-  const outOfStock = status === 'out_of_stock'
+  const { status, label } = availabilityLabel({ available, suppliesCover, lowStockLevel, unit })
+  const outOfStock = available !== null && available <= 0
   const atLimit = available !== null && inCart >= available
   const readOnly = onAdd === undefined
 
@@ -57,17 +60,10 @@ export function ItemCard({
       </span>
       <Money minor={price} currency={currency} className="text-body-lg font-bold text-ink" />
       <span className="mt-auto flex min-h-6 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        {status === null ? (
-          <span className="text-label font-normal text-ink-muted">No stock count</span>
-        ) : status === 'in_stock' ? (
-          <span className="text-label font-normal text-ink-muted tabular-nums">
-            {available} {shared ? 'can be sold' : (unit ?? 'in stock')}
-          </span>
+        {status === null || status === 'in_stock' ? (
+          <span className="text-label font-normal text-ink-muted tabular-nums">{label}</span>
         ) : (
-          <StatusChip
-            status={status}
-            label={outOfStock ? 'Out of stock' : `Low: ${available} left`}
-          />
+          <StatusChip status={status} label={label} />
         )}
       </span>
     </>

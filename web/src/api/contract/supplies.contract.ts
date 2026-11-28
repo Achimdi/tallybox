@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { SupplyProblem } from '@/domain/supplies'
 import { dateKey } from '@/lib/dates'
 import { AppError, type AppErrorCode } from '@/lib/errors'
 import type { ItemInput, SupplyInput, TallyboxApi } from '../types'
@@ -207,7 +206,7 @@ export function describeSuppliesContract(
       },
     )
 
-    it('shows how many can be sold: the lowest of own stock and each supply ÷ units per sale', async () => {
+    it('limits sales only by own stock, and shows what the supplies cover as a warning', async () => {
       const bottle = await owner.supplies.upsert(newSupply({ openingQuantity: 25 }))
       const cap = await owner.supplies.upsert(newSupply({ openingQuantity: 7 }))
       const single = await owner.items.upsert(
@@ -233,58 +232,80 @@ export function describeSuppliesContract(
       )
       const neither = await owner.items.upsert(newItem())
 
-      expect(single.available).toBe(25)
-      expect(crate.available).toBe(2)
-      expect(capped.available).toBe(7)
-      expect(both.available).toBe(3)
-      expect(neither.available).toBeNull()
+      // Supplies never limit a sale: only own stock does.
+      expect([single, crate, capped, both, neither].map((item) => item.available)).toEqual([
+        null,
+        null,
+        null,
+        3,
+        null,
+      ])
+      // What the supplies cover: the lowest of each supply ÷ units per sale.
+      expect([single, crate, capped, both, neither].map((item) => item.suppliesCover)).toEqual([
+        25,
+        2,
+        7,
+        25,
+        null,
+      ])
       // Staff see the same numbers, and which supplies an item uses.
       const seen = await itemNow(capped.id, staff)
-      expect(seen?.available).toBe(7)
+      expect(seen).toMatchObject({ available: null, suppliesCover: 7 })
       expect(seen?.supplies.map((use) => use.supplyId).sort()).toEqual([bottle.id, cap.id].sort())
     })
 
     it.skipIf(!has('orders'))(
-      'refuses an order that needs more of a supply than is left, naming who shares it',
+      'keeps selling when a supply runs out: it gives what is counted and stops at 0',
       async () => {
         const bottle = await owner.supplies.upsert(newSupply({ openingQuantity: 15 }))
         const use = [{ supplyId: bottle.id, unitsPerSale: 1 }]
         const coke = await owner.items.upsert(newItem({ supplies: use }))
         const fanta = await owner.items.upsert(newItem({ supplies: use }))
 
-        // Each line alone would fit; together they need 20 of 15.
-        const error = await errorOf(
-          sell(staff, [
-            { itemId: coke.id, quantity: 10 },
-            { itemId: fanta.id, quantity: 10 },
-          ]),
-        )
-        expect(error.code).toBe('insufficient_stock')
-        const problems = error.details?.supplyProblems as SupplyProblem[]
-        expect(problems).toEqual([
-          expect.objectContaining({ supplyId: bottle.id, needed: 20, available: 15 }),
-        ])
-        expect(problems[0]?.itemNames.sort()).toEqual([coke.name, fanta.name].sort())
-        expect(error.details?.problems).toEqual([])
-
-        // Nothing changed, and exactly what is left can still be sold: never below zero.
-        expect((await supplyNow(bottle.id))?.quantity).toBe(15)
-        await sell(staff, [
+        // Together they use 20 bottles and only 15 are counted: it still sells.
+        const first = await sell(staff, [
           { itemId: coke.id, quantity: 10 },
-          { itemId: fanta.id, quantity: 5 },
+          { itemId: fanta.id, quantity: 10 },
         ])
+        expect(first.total).toBe(20 * 50000)
         expect((await supplyNow(bottle.id))?.quantity).toBe(0)
-        expect(await codeOf(sell(staff, [{ itemId: coke.id, quantity: 1 }]))).toBe(
-          'insufficient_stock',
+        // Coke took 10, Fanta the last 5: never below zero.
+        const { rows } = await owner.stock.movements({ supplyId: bottle.id, type: 'sale' })
+        expect(rows.map((move) => [move.sourceItemId, move.delta]).sort()).toEqual(
+          [
+            [coke.id, -10],
+            [fanta.id, -5],
+          ].sort(),
         )
+
+        // With none counted, sales go on and leave the count (and the ledger) alone.
+        const second = await sell(staff, [{ itemId: coke.id, quantity: 3 }])
+        expect((await supplyNow(bottle.id))?.quantity).toBe(0)
+        expect((await owner.stock.movements({ supplyId: bottle.id, type: 'sale' })).total).toBe(2)
+
+        // A restock owes nothing: 100 arrive, 100 are counted.
+        await owner.stock.restock({
+          clientId: crypto.randomUUID(),
+          receivedOn: today,
+          supplier: '',
+          note: '',
+          lines: [{ supplyId: bottle.id, quantity: 100, unitCost: null }],
+        })
+        expect((await supplyNow(bottle.id))?.quantity).toBe(100)
+
+        // A void gives back only what that order really took.
+        await owner.orders.void({ orderId: first.id, reason: 'Contract' })
+        expect((await supplyNow(bottle.id))?.quantity).toBe(115)
+        await owner.orders.void({ orderId: second.id, reason: 'Contract' })
+        expect((await supplyNow(bottle.id))?.quantity).toBe(115)
         await expectSupplyLedgerMatches(bottle.id)
       },
     )
 
     it.skipIf(!has('orders'))(
-      "says when it is the item's own stock that is short, not the supply",
+      "refuses only when an item's own stock is short, whatever its supplies",
       async () => {
-        const bottle = await owner.supplies.upsert(newSupply())
+        const bottle = await owner.supplies.upsert(newSupply({ openingQuantity: 0 }))
         const juice = await owner.items.upsert(
           newItem({
             tracksOwnStock: true,
@@ -297,7 +318,10 @@ export function describeSuppliesContract(
         expect(error.details?.problems).toEqual([
           expect.objectContaining({ itemId: juice.id, available: 3, requested: 4 }),
         ])
-        expect(error.details?.supplyProblems).toEqual([])
+        // Its own 3 still sell, though no bottles are counted.
+        await sell(staff, [{ itemId: juice.id, quantity: 3 }])
+        expect((await itemNow(juice.id))?.available).toBe(0)
+        expect((await supplyNow(bottle.id))?.quantity).toBe(0)
       },
     )
 
@@ -381,7 +405,7 @@ export function describeSuppliesContract(
         tracksOwnStock: false,
         supplies: [{ supplyId: bottle.id, unitsPerSale: 2 }],
       })
-      expect(changed).toMatchObject({ tracksOwnStock: false, available: 500 })
+      expect(changed).toMatchObject({ tracksOwnStock: false, available: null, suppliesCover: 500 })
       expect(changed.supplies).toEqual([
         expect.objectContaining({ supplyId: bottle.id, name: bottle.name, unitsPerSale: 2 }),
       ])

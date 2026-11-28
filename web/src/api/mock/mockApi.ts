@@ -37,7 +37,13 @@ import {
 import { cleanWatermark, DEFAULT_WATERMARK } from '@/domain/receiptWatermark'
 import { itemSales, lowStockItems, lowSupplies, summarizeDay } from '@/domain/reports'
 import { buildSalesReport, inRange, isValidRange, type SupplySaleFact } from '@/domain/salesReport'
-import { availableToSell, SUPPLY_LIMITS, validSupplyUses, type SupplyUse } from '@/domain/supplies'
+import {
+  availableToSell,
+  suppliesCover,
+  SUPPLY_LIMITS,
+  validSupplyUses,
+  type SupplyUse,
+} from '@/domain/supplies'
 import {
   isAdjustReason,
   restockLinesProblem,
@@ -384,7 +390,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
     })
   }
 
-  /** An item as the app sees it, with what can be sold now worked out from its stock and supplies. */
+  /** An item as the app sees it: what can be sold now (own stock) and what its supplies cover. */
   function toItem(db: MockDb) {
     return (item: MockItem): Item => {
       const uses = usesOf(db, item.id)
@@ -397,7 +403,8 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         tracksOwnStock: item.tracksOwnStock,
         quantity: item.quantity,
         supplies: describeUses(db, uses),
-        available: availableToSell(sellableFacts(db, item), suppliesOf(db, item.businessId)),
+        available: availableToSell(item),
+        suppliesCover: suppliesCover(sellableFacts(db, item), suppliesOf(db, item.businessId)),
         lowStockLevel: item.lowStockLevel,
         active: item.active,
       }
@@ -457,9 +464,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         quantity: line.quantity,
         name: item?.name ?? 'Removed item',
         unitPrice: item?.price ?? 0,
-        available: item
-          ? availableToSell(sellableFacts(db, item), suppliesOf(db, item.businessId))
-          : 0,
+        available: item ? availableToSell(item) : 0,
         active: item?.active ?? false,
       }
     })
@@ -1390,14 +1395,11 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
           [...records.values()].map((item) => [item.id, sellableFacts(db, item)]),
         )
         const supplies = suppliesOf(db, business.id)
-        // Own stock and shared supplies are checked together, every line's needs added up.
+        // Own stock can refuse; shared supplies give what is counted and stop at 0.
         const check = checkOrder(lines, itemsById, supplies)
         if (!check.ok) {
           if (check.reason === 'item_unavailable') fail('item_unavailable', { names: check.names })
-          fail('insufficient_stock', {
-            problems: check.problems,
-            supplyProblems: check.supplyProblems,
-          })
+          fail('insufficient_stock', { problems: check.problems })
         }
 
         const stamp = now()
@@ -1439,6 +1441,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
           })
         }
         // Every supply deduction is its own ledger entry, linked to the order and the item.
+        // A supply that has run out gives nothing, so it has no entry.
         for (const deduction of check.supplyDeductions) {
           const supply = supplies.get(deduction.supplyId)!
           const item = records.get(deduction.itemId)!

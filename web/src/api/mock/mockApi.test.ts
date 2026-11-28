@@ -249,7 +249,13 @@ describe('mock data layer: the demo shop and its stock ledger', () => {
     const items = await test.api.items.list()
     const named = (name: string) => items.find((item) => item.name === name)!
     // Supplies only, both, and neither.
-    expect(named('Coke 300ml')).toMatchObject({ tracksOwnStock: false, available: bottle.quantity })
+    // Supplies never limit a sale; what they cover is the lowest of bottles and caps.
+    const cap = supplies[1]!
+    expect(named('Coke 300ml')).toMatchObject({
+      tracksOwnStock: false,
+      available: null,
+      suppliesCover: Math.min(bottle.quantity, cap.quantity),
+    })
     expect(named('Apple juice 300ml')).toMatchObject({ tracksOwnStock: true, quantity: 790 })
     expect(named('Jollof rice')).toMatchObject({ tracksOwnStock: false, available: null })
     expectLedgerMatchesStock(stored(test))

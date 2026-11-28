@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { isAdjustReason } from '@/domain/stock'
-import { availableToSell, type SupplyUse } from '@/domain/supplies'
+import { availableToSell, suppliesCover, type SupplyUse } from '@/domain/supplies'
 import { AppError } from '@/lib/errors'
 import type {
   Item,
@@ -157,16 +157,8 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
       tracksOwnStock: row.tracks_own_stock,
       quantity: row.quantity,
       supplies: describeUses(snap, uses),
-      available: availableToSell(
-        {
-          id: row.id,
-          name: row.name,
-          tracksOwnStock: row.tracks_own_stock,
-          quantity: row.quantity,
-          supplies: supplyUses,
-        },
-        suppliesById,
-      ),
+      available: availableToSell({ tracksOwnStock: row.tracks_own_stock, quantity: row.quantity }),
+      suppliesCover: suppliesCover({ supplies: supplyUses }, suppliesById),
       lowStockLevel: row.low_stock_level,
       active: row.active,
     }

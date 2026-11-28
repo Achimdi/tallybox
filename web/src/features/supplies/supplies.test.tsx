@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { TallyboxApi } from '@/api/types'
@@ -42,33 +42,46 @@ async function leave(api: TallyboxApi, name: string, count: number) {
 }
 
 describe('selling items that share supplies', () => {
-  it('shows how many can be sold, and counts the cart against the shared supply', async () => {
+  it('warns when bottles run low, but every drink stays on sale', async () => {
     const { owner, staff } = await greenLeaf()
     await leave(owner, '300 ml bottle', 5)
     renderApp({ path: '/staff/new-order', api: staff })
 
     const coke = await screen.findByRole('button', { name: /^Add Coke 300ml/ })
-    expect(coke).toHaveTextContent('Low: 5 left')
+    expect(coke).toHaveTextContent('Supplies low: 5')
     // Food made to order isn't counted at all.
     expect(screen.getByRole('button', { name: /^Add Jollof rice/ })).toHaveTextContent(
       'No stock count',
     )
 
-    await userEvent.click(coke)
-    await userEvent.click(coke)
-    await userEvent.click(coke)
-    // Three of the five bottles are in the cart, so only two Fanta fit.
+    // More drinks than bottles: nothing is blocked.
     const fanta = screen.getByRole('button', { name: /^Add Fanta 300ml/ })
-    await waitFor(() => expect(fanta).toHaveTextContent('Low: 2 left'))
-    await userEvent.click(fanta)
-    await userEvent.click(fanta)
-    await waitFor(() => expect(fanta).toBeDisabled())
-    // Every drink is now blocked: the bottles are all spoken for.
-    expect(screen.getByRole('button', { name: /^Add Zobo 300ml/ })).toBeDisabled()
-    expect(screen.getByRole('button', { name: /^Add Jollof rice/ })).toBeEnabled()
+    for (const button of [coke, coke, coke, fanta, fanta, fanta]) await userEvent.click(button)
+    expect(coke).toBeEnabled()
+    expect(fanta).toBeEnabled()
+    expect(screen.getByRole('button', { name: /^Add Zobo 300ml/ })).toBeEnabled()
+
+    // The cart warns, and the order still goes through.
+    await userEvent.click(screen.getByRole('button', { name: /View cart/ }))
+    const cart = await screen.findByRole('dialog', { name: 'Cart' })
+    expect(
+      within(cart).getByText(
+        '300 ml bottle: 6 needed, 5 counted. Coke 300ml and Fanta 300ml use it.',
+      ),
+    ).toBeInTheDocument()
+    expect(within(cart).getByText(/You can still confirm/)).toBeInTheDocument()
+    await userEvent.click(within(cart).getByRole('radio', { name: 'Cash' }))
+    await userEvent.click(within(cart).getByRole('checkbox', { name: /Payment received/ }))
+    await userEvent.click(within(cart).getByRole('button', { name: 'Confirm order' }))
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Confirm order' }),
+    )
+    expect(await screen.findByText(/Order #\d{4} confirmed/)).toBeInTheDocument()
+    // The bottle count stops at 0, never below.
+    expect((await supplyNamed(owner, '300 ml bottle')).quantity).toBe(0)
   })
 
-  it('names the supply and the items sharing it when stock ran short meanwhile', async () => {
+  it('still sells when a stock count finds fewer bottles meanwhile', async () => {
     const { owner, staff } = await greenLeaf()
     renderApp({ path: '/staff/new-order', api: staff })
     await userEvent.click(await screen.findByRole('button', { name: /^Add Coke 300ml/ }))
@@ -87,13 +100,8 @@ describe('selling items that share supplies', () => {
       within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Confirm order' }),
     )
 
-    expect(
-      await screen.findByText(
-        /Not enough 300 ml bottle: 3 needed, 2 left\. Coke 300ml and Fanta 300ml use it\./,
-      ),
-    ).toBeInTheDocument()
-    // Nothing was taken.
-    expect((await supplyNamed(owner, '300 ml bottle')).quantity).toBe(2)
+    expect(await screen.findByText(/Order #\d{4} confirmed/)).toBeInTheDocument()
+    expect((await supplyNamed(owner, '300 ml bottle')).quantity).toBe(0)
   })
 
   it("shows staff what can be sold on Items, never a supply's cost", async () => {
@@ -102,7 +110,7 @@ describe('selling items that share supplies', () => {
     // A list row: the title's text sits two levels inside it.
     const row = (name: string) => screen.getByText(name).parentElement!.parentElement!
     await screen.findByText('Coke 300ml')
-    expect(row('Coke 300ml')).toHaveTextContent(/\d+ can be sold/)
+    expect(row('Coke 300ml')).toHaveTextContent(/Supplies for \d+/)
     expect(row('Jollof rice')).toHaveTextContent('No stock count')
     expect(row('Grilled chicken')).toHaveTextContent(/\d+ in stock/)
   })
@@ -178,7 +186,8 @@ describe('supplies for the owner', () => {
     expect(screen.queryByRole('link', { name: 'Adjust' })).not.toBeInTheDocument()
     expect((await owner.items.list()).find((item) => item.id === chicken.id)).toMatchObject({
       tracksOwnStock: false,
-      available: Math.floor(cap.quantity / 2),
+      available: null,
+      suppliesCover: Math.floor(cap.quantity / 2),
     })
   })
 

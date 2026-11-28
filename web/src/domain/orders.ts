@@ -8,17 +8,16 @@
  *     never from the cart, and are copied onto the order (a snapshot), so a
  *     later price change never rewrites an old receipt.
  *   - Stock is checked per item when confirming. A held order takes no stock.
- *   - Items that use shared supplies are checked against the supplies too, with
- *     every line's needs added up first (10 Coke + 10 Fanta need 20 bottles).
+ *   - Shared supplies never stop a sale. Every line's needs are added up
+ *     (10 Coke + 10 Fanta use 20 bottles) and taken from the count, which
+ *     stops at 0.
  */
 
 import {
   supplyDeductions,
-  supplyProblems,
   type SellableFacts,
   type SupplyDeduction,
   type SupplyFacts,
-  type SupplyProblem,
 } from './supplies'
 
 export type PaymentMethod = 'cash' | 'bank_transfer' | 'card'
@@ -93,16 +92,12 @@ export interface StockProblem {
 export type OrderCheck =
   | { ok: true; lines: PricedLine[]; total: number; supplyDeductions: SupplyDeduction[] }
   | { ok: false; reason: 'item_unavailable'; names: string[] }
-  | {
-      ok: false
-      reason: 'insufficient_stock'
-      problems: StockProblem[]
-      supplyProblems: SupplyProblem[]
-    }
+  | { ok: false; reason: 'insufficient_stock'; problems: StockProblem[] }
 
 /**
- * Prices the cart from current item data and checks stock: each item's own
- * stock (if it counts it) and every shared supply, all lines added up.
+ * Prices the cart from current item data and checks each item's own stock (if
+ * it counts it). Shared supplies never refuse a sale: the deductions take what
+ * is counted, all lines added up, and stop at 0.
  */
 export function checkOrder(
   lines: readonly CartLine[],
@@ -137,15 +132,12 @@ export function checkOrder(
   }
 
   if (unavailable.length > 0) return { ok: false, reason: 'item_unavailable', names: unavailable }
-  const short = supplyProblems(lines, itemsById, suppliesById)
-  if (problems.length > 0 || short.length > 0) {
-    return { ok: false, reason: 'insufficient_stock', problems, supplyProblems: short }
-  }
+  if (problems.length > 0) return { ok: false, reason: 'insufficient_stock', problems }
   return {
     ok: true,
     lines: priced,
     total: priced.reduce((sum, line) => sum + line.lineTotal, 0),
-    supplyDeductions: supplyDeductions(lines, itemsById),
+    supplyDeductions: supplyDeductions(lines, itemsById, suppliesById),
   }
 }
 
