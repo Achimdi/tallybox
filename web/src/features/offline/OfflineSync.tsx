@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useApi } from '@/api/context'
 import { useSessionUser } from '@/features/auth/session'
 import { toAppError, type AppErrorCode } from '@/lib/errors'
@@ -28,6 +28,20 @@ export const PERMANENT_PROBLEM =
 
 const SEND_NOW = 'tb:offline-send-now'
 
+/**
+ * Whether the site itself answers: a small file the service worker never
+ * serves from its cache. For the demo, which has no server call that could
+ * fail, this tells a real connection from the browser's flag.
+ */
+async function siteAnswers(): Promise<boolean> {
+  try {
+    const response = await fetch(`/version.json?ping=${Date.now()}`, { cache: 'no-store' })
+    return response.ok
+  } catch {
+    return false
+  }
+}
+
 /** Asks the sending loop to try straight away (the "Send now" button). */
 export function requestSend(): void {
   window.dispatchEvent(new Event(SEND_NOW))
@@ -35,9 +49,13 @@ export function requestSend(): void {
 
 /**
  * Sends this phone's offline sales once it is online: on start, when the
- * connection comes back, every 30 seconds while any are waiting, and on
- * request. One at a time, oldest first, each removed only once the server has
- * recorded it. Renders nothing.
+ * browser says the connection is back, when the app comes back into view,
+ * every 30 seconds while any are waiting, and on request. One at a time,
+ * oldest first, each removed only once the server has recorded it.
+ *
+ * The browser's online/offline flag can be wrong, or never announce the
+ * connection coming back, so the regular tries don't wait for it: with no
+ * connection a try simply fails and the sale waits. Renders nothing.
  */
 export function OfflineSync() {
   const user = useSessionUser()
@@ -47,11 +65,15 @@ export function OfflineSync() {
   const offline = useOfflineState(user.id)
   const waiting = offline.pending.filter((sale) => sale.status === 'waiting').length
   const running = useRef(false)
-  const [tick, setTick] = useState(0)
 
   const run = useCallback(async () => {
-    if (running.current || !navigator.onLine) return
+    if (running.current) return
     running.current = true
+    // The demo has no server call that could fail, so it checks the site answers.
+    if (api.source === 'mock' && !navigator.onLine && !(await siteAnswers())) {
+      running.current = false
+      return
+    }
     let sent = 0
     try {
       for (;;) {
@@ -91,13 +113,22 @@ export function OfflineSync() {
 
   useEffect(() => {
     if (online && waiting > 0) void run()
-  }, [online, waiting, run, tick])
+  }, [online, waiting, run])
 
   useEffect(() => {
-    if (!online || waiting === 0) return
-    const timer = window.setInterval(() => setTick((count) => count + 1), RETRY_MS)
-    return () => window.clearInterval(timer)
-  }, [online, waiting])
+    if (waiting === 0) return
+    const timer = window.setInterval(() => void run(), RETRY_MS)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void run()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
+    }
+  }, [waiting, run])
 
   useEffect(() => {
     const onRequest = () => void run()
