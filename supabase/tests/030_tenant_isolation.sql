@@ -121,9 +121,10 @@ select throws_ok($$ select * from public.admin_list_activation_codes() $$, 'P000
 select throws_ok($$ select public.admin_platform_counts() $$, 'P0001', 'not_found', 'an owner gets "not found" from the platform counts');
 
 select is(
-  public.get_session_state() - 'user_id',
+  public.get_session_state() - '{user_id,branches}'::text[],
   '{"kind":"member","role":"owner","display_name":"Owner A","username":null,"active":true,"access":"ok",
-    "business":{"id":"b0000000-0000-0000-0000-00000000000a","name":"Shop A","business_code":"shop-a","currency_code":"NGN","timezone":"UTC","access_ends_at":null}}'::jsonb,
+    "business":{"id":"b0000000-0000-0000-0000-00000000000a","name":"Shop A","business_code":"shop-a","currency_code":"NGN","timezone":"UTC","access_ends_at":null,
+      "branches_enabled":false,"max_branches":1}}'::jsonb,
   'owner A gets their own session state'
 );
 

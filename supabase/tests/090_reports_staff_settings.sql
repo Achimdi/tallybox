@@ -96,7 +96,7 @@ select set_config('tests.report', public.sales_report(
   current_setting('tests.today')::date - 2, current_setting('tests.today')::date)::text, true);
 
 select is(
-  current_setting('tests.report')::jsonb - '{by_payment_method,by_staff,by_day,items,supply_use}'::text[],
+  current_setting('tests.report')::jsonb - '{by_payment_method,by_staff,by_branch,by_day,items,supply_use}'::text[],
   '{"sales":350000,"orders":3,"voided":1,"voided_total":50000}'::jsonb,
   'the range adds up completed orders and counts voids apart'
 );

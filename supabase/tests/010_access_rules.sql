@@ -109,7 +109,13 @@ select bag_eq(
     'owner_dashboard',
     'sales_report',
     'set_staff_active',
-    'update_business_settings'
+    'update_business_settings',
+    -- Branches (owner; the limits: developer only)
+    'create_branch',
+    'update_branch',
+    'set_branch_active',
+    'set_default_branch',
+    'admin_set_branch_limits'
   ],
   'signed-in users can run only the functions meant for them'
 );
