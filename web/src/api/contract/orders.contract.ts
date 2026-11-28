@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { AppError, type AppErrorCode } from '@/lib/errors'
-import type { CreateOrderInput, Item, SignInInput, TallyboxApi } from '../types'
+import { offlineRef } from '@/domain/offline'
+import type { CreateOrderInput, Item, OfflineOrderInput, SignInInput, TallyboxApi } from '../types'
 
 /**
  * The contract for selling: items, orders, held orders and password changes.
@@ -324,6 +325,110 @@ export function describeOrdersContract(name: string, setup: () => Promise<ShopFi
       expect(
         await codeOf(api.held.save({ lines: [], customerName: '', customerPhone: '', note: '' })),
       ).toBe('validation')
+    })
+
+    // --- Sales made offline ------------------------------------------------
+
+    let offlineCount = 0
+    const offlineSale = (
+      lines: OfflineOrderInput['lines'],
+      extra: Partial<OfflineOrderInput> = {},
+    ): OfflineOrderInput => ({
+      clientOrderId: crypto.randomUUID(),
+      offlineRef: offlineRef(crypto.randomUUID(), (offlineCount += 1)),
+      soldAt: new Date(Date.now() - 60 * 60_000).toISOString(),
+      lines,
+      paymentMethod: 'cash',
+      paymentReference: '',
+      customerName: '',
+      customerPhone: '',
+      note: '',
+      ...extra,
+    })
+
+    it("records a sale made offline with its receipt's code, time and prices, once", async () => {
+      await signIn(fixture.staffA)
+      const [first] = await stockedItems()
+      const before = (await quantityOf(first.id))!
+      const sale = offlineSale([
+        { itemId: first.id, name: first.name, quantity: 2, unitPrice: first.price },
+      ])
+
+      const recorded = await api.orders.createOffline(sale)
+      expect(recorded).toMatchObject({
+        offlineRef: sale.offlineRef,
+        offlineFlags: [],
+        status: 'completed',
+        total: first.price * 2,
+      })
+      expect(recorded.orderNumber).toBeGreaterThan(0)
+      expect(new Date(recorded.createdAt).getTime()).toBe(new Date(sale.soldAt).getTime())
+      expect(recorded.lines).toEqual([
+        expect.objectContaining({ itemId: first.id, quantity: 2, unitPrice: first.price }),
+      ])
+      expect(await quantityOf(first.id)).toBe(before - 2)
+
+      // Sending it again (a retry after a dropped connection) changes nothing.
+      expect((await api.orders.createOffline(sale)).id).toBe(recorded.id)
+      expect(await quantityOf(first.id)).toBe(before - 2)
+    })
+
+    it('never refuses an offline sale over stock: the count stops at 0 and it is flagged', async () => {
+      await signIn(fixture.owner)
+      const scarce = await api.items.upsert({
+        itemId: crypto.randomUUID(),
+        name: `Offline ${crypto.randomUUID().slice(0, 8)}`,
+        category: '',
+        unit: '',
+        price: 30000,
+        costPrice: null,
+        lowStockLevel: 1,
+        openingQuantity: 2,
+        tracksOwnStock: true,
+        supplies: [],
+      })
+      // Two phones sold 5 while offline; only 2 were counted.
+      const recorded = await api.orders.createOffline(
+        offlineSale([{ itemId: scarce.id, name: scarce.name, quantity: 5, unitPrice: 30000 }]),
+      )
+      expect(recorded.offlineFlags).toEqual(['stock_short'])
+      expect(recorded.total).toBe(150000)
+      expect(await quantityOf(scarce.id)).toBe(0)
+      const { rows } = await api.stock.movements({ itemId: scarce.id, type: 'sale' })
+      expect(rows.map((move) => move.delta)).toEqual([-2])
+    })
+
+    it("keeps the receipt's price and flags it when it changed, and corrects a clock that was ahead", async () => {
+      await signIn(fixture.staffA)
+      const [first] = await stockedItems()
+      const recorded = await api.orders.createOffline(
+        offlineSale(
+          [{ itemId: first.id, name: first.name, quantity: 1, unitPrice: first.price + 100 }],
+          { soldAt: new Date(Date.now() + 2 * 86_400_000).toISOString() },
+        ),
+      )
+      expect(recorded.total).toBe(first.price + 100)
+      expect(recorded.offlineFlags).toEqual(['price_changed', 'clock_adjusted'])
+      expect(new Date(recorded.createdAt).getTime()).toBeLessThanOrEqual(Date.now() + 60_000)
+    })
+
+    it('refuses an offline sale it cannot record', async () => {
+      await signIn(fixture.staffA)
+      const [first] = await stockedItems()
+      const line = { itemId: first.id, name: first.name, quantity: 1, unitPrice: first.price }
+      expect(
+        await codeOf(api.orders.createOffline(offlineSale([line], { offlineRef: '#12' }))),
+      ).toBe('validation')
+      const tooOld = new Date(Date.now() - 100 * 86_400_000).toISOString()
+      expect(await codeOf(api.orders.createOffline(offlineSale([line], { soldAt: tooOld })))).toBe(
+        'validation',
+      )
+      expect(
+        await codeOf(
+          api.orders.createOffline(offlineSale([{ ...line, itemId: crypto.randomUUID() }])),
+        ),
+      ).toBe('validation')
+      expect(await codeOf(api.orders.createOffline(offlineSale([])))).toBe('validation')
     })
 
     // --- Passwords ---------------------------------------------------------

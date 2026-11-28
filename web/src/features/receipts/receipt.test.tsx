@@ -51,6 +51,8 @@ const order: Order = {
     { itemId: 'a', name: 'Paracetamol 500mg', unitPrice: 45000, quantity: 2, lineTotal: 90000 },
     { itemId: 'b', name: 'Antacid tablets', unitPrice: 45000, quantity: 1, lineTotal: 45000 },
   ],
+  offlineRef: null,
+  offlineFlags: [],
 }
 
 describe('receipt content', () => {

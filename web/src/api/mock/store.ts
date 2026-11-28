@@ -4,6 +4,7 @@ import type { PaymentMethod } from '@/domain/orders'
 import type { MovementType } from '@/domain/stock'
 import type { RateCounters } from '@/domain/rateLimit'
 import type { WatermarkSettings } from '@/domain/receiptWatermark'
+import type { OfflineFlag } from '@/domain/offline'
 
 /**
  * The mock's "database": one JSON document kept in this browser.
@@ -202,6 +203,9 @@ export interface MockOrder {
   voidedByName: string | null
   voidReason: string | null
   lines: MockOrderLine[]
+  /** Missing on orders saved before offline selling existed: none. */
+  offlineRef?: string | null
+  offlineFlags?: OfflineFlag[]
 }
 
 /** A hold stores only items and quantities: prices and stock are checked on confirming. */

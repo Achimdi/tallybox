@@ -15,6 +15,7 @@
 
 import type { AccessFilter, BusinessStatus } from '@/domain/access'
 import type { CodeStatus } from '@/domain/activationCodes'
+import type { OfflineFlag, OfflineLine } from '@/domain/offline'
 import type { CartLine, PaymentMethod } from '@/domain/orders'
 import type { WatermarkKind, WatermarkSettings } from '@/domain/receiptWatermark'
 import type { DaySummary, ItemSales } from '@/domain/reports'
@@ -436,6 +437,10 @@ export interface Order {
   voidedByName: string | null
   voidReason: string | null
   lines: OrderLine[]
+  /** For a sale made offline: the code on its receipt ("OFF-K7QM-0003"). Null otherwise. */
+  offlineRef: string | null
+  /** For a sale made offline: what the owner should know about it. */
+  offlineFlags: OfflineFlag[]
 }
 
 export interface CreateOrderInput {
@@ -453,6 +458,26 @@ export interface CreateOrderInput {
   heldOrderId?: string | null
 }
 
+/**
+ * A sale made offline, sent when the connection is back. It already happened
+ * and was paid for, so it is never refused over stock (counts stop at 0 and
+ * the order is flagged); it keeps the time, names and prices on its receipt.
+ */
+export interface OfflineOrderInput {
+  /** Chosen on the phone: sending it twice never makes two orders. */
+  clientOrderId: string
+  /** The code on its receipt. */
+  offlineRef: string
+  /** When it was made, by the phone's clock (ISO). */
+  soldAt: string
+  lines: OfflineLine[]
+  paymentMethod: PaymentMethod
+  paymentReference: string
+  customerName: string
+  customerPhone: string
+  note: string
+}
+
 export interface OrdersApi {
   /**
    * Confirms an order: checks payment was confirmed and stock for every line,
@@ -462,6 +487,12 @@ export interface OrdersApi {
    * own stock is short) or item_unavailable (details.names).
    */
   create(input: CreateOrderInput): Promise<Order>
+  /**
+   * Records a sale made offline (see OfflineOrderInput). Throws validation
+   * (unreadable, unknown item, or older than OFFLINE_MAX_AGE_DAYS); access
+   * and sign-in errors are the same as for create.
+   */
+  createOffline(input: OfflineOrderInput): Promise<Order>
   /** Today's orders taken by the signed-in person, newest first. */
   listMine(): Promise<Order[]>
   /** Staff may open only their own orders from today. */

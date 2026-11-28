@@ -34,12 +34,20 @@ import {
   type CartLine,
   type StockFacts,
 } from '@/domain/orders'
+import {
+  isOfflineRef,
+  OFFLINE_FLAGS,
+  offlineSaleTime,
+  validOfflineLines,
+  type OfflineFlag,
+} from '@/domain/offline'
 import { cleanWatermark, DEFAULT_WATERMARK } from '@/domain/receiptWatermark'
 import { itemSales, lowStockItems, lowSupplies, summarizeDay } from '@/domain/reports'
 import { buildSalesReport, inRange, isValidRange, type SupplySaleFact } from '@/domain/salesReport'
 import {
   availableToSell,
   suppliesCover,
+  supplyDeductions,
   SUPPLY_LIMITS,
   validSupplyUses,
   type SupplyUse,
@@ -453,6 +461,8 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
       voidedByName: order.voidedByName,
       voidReason: order.voidReason,
       lines: order.lines.map((line) => ({ ...line })),
+      offlineRef: order.offlineRef ?? null,
+      offlineFlags: [...(order.offlineFlags ?? [])],
     }
   }
 
@@ -1472,6 +1482,119 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
           )
         }
 
+        db.orders.push(order)
+        store.write(db)
+        return toOrder(order)
+      },
+
+      async createOffline(input) {
+        const db = await begin()
+        const { user, business } = requireMember(db, ['owner', 'staff'])
+        if (!input.clientOrderId) fail('validation')
+
+        // Sent before (a retry, or the online request got through after all).
+        const existing = db.orders.find(
+          (order) =>
+            order.businessId === business.id && order.clientOrderId === input.clientOrderId,
+        )
+        if (existing) return toOrder(existing)
+
+        const sold = offlineSaleTime(input.soldAt, now())
+        if (
+          !sold ||
+          !isOfflineRef(input.offlineRef) ||
+          !isPaymentMethod(input.paymentMethod) ||
+          !validOfflineLines(input.lines)
+        ) {
+          fail('validation')
+        }
+        const customerName = optional(input.customerName, ORDER_LIMITS.customerNameMax)
+        const customerPhone = optional(input.customerPhone, ORDER_LIMITS.customerPhoneMax)
+        const paymentReference = optional(input.paymentReference, ORDER_LIMITS.paymentReferenceMax)
+        const note = optional(input.note, ORDER_LIMITS.noteMax)
+
+        // Every item must be this business's, on sale or not: the sale happened.
+        const records = new Map(
+          db.items.filter((item) => item.businessId === business.id).map((item) => [item.id, item]),
+        )
+        if (input.lines.some((line) => !records.has(line.itemId))) fail('validation')
+
+        const flags = new Set<OfflineFlag>()
+        if (sold.clockAdjusted) flags.add('clock_adjusted')
+        if (input.lines.some((line) => records.get(line.itemId)!.price !== line.unitPrice)) {
+          flags.add('price_changed')
+        }
+
+        const at = sold.at.toISOString()
+        const day = dateKey(sold.at, business.timezone)
+        business.orderCounter += 1
+        const lines = input.lines.map((line) => ({
+          itemId: line.itemId,
+          name: cleanText(line.name)!,
+          unitPrice: line.unitPrice,
+          quantity: line.quantity,
+          lineTotal: line.unitPrice * line.quantity,
+        }))
+        const order: MockOrder = {
+          id: `order-${crypto.randomUUID()}`,
+          businessId: business.id,
+          orderNumber: business.orderCounter,
+          clientOrderId: input.clientOrderId,
+          staffId: user.id,
+          staffName: user.displayName,
+          total: lines.reduce((sum, line) => sum + line.lineTotal, 0),
+          paymentMethod: input.paymentMethod,
+          paymentReference,
+          paymentConfirmedBy: user.id,
+          paymentConfirmedByName: user.displayName,
+          paymentConfirmedAt: at,
+          customerName,
+          customerPhone,
+          note,
+          status: 'completed',
+          dateKey: day,
+          createdAt: at,
+          voidedAt: null,
+          voidedBy: null,
+          voidedByName: null,
+          voidReason: null,
+          lines,
+          offlineRef: input.offlineRef,
+          offlineFlags: [],
+        }
+
+        // Own stock gives what it has and stops at 0; a shortfall is flagged.
+        for (const line of lines) {
+          const item = records.get(line.itemId)!
+          if (!item.tracksOwnStock) continue
+          const taken = Math.min(line.quantity, Math.max(0, item.quantity))
+          if (taken < line.quantity) flags.add('stock_short')
+          if (taken > 0) {
+            moveStock(db, business, user, { kind: 'item', record: item }, 'sale', -taken, {
+              orderId: order.id,
+              dateKey: day,
+            })
+          }
+        }
+        // Shared supplies, as for any sale: what is counted, stopping at 0.
+        const itemsById = new Map(
+          [...records.values()].map((item) => [item.id, sellableFacts(db, item)]),
+        )
+        const supplies = suppliesOf(db, business.id)
+        for (const deduction of supplyDeductions(lines, itemsById, supplies)) {
+          const item = records.get(deduction.itemId)!
+          moveStock(
+            db,
+            business,
+            user,
+            { kind: 'supply', record: supplies.get(deduction.supplyId)! },
+            'sale',
+            -deduction.quantity,
+            { orderId: order.id, sourceItemId: item.id, sourceItemName: item.name, dateKey: day },
+          )
+        }
+
+        order.offlineFlags = OFFLINE_FLAGS.filter((flag) => flags.has(flag))
         db.orders.push(order)
         store.write(db)
         return toOrder(order)

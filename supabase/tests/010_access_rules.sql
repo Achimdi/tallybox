@@ -101,6 +101,7 @@ select bag_eq(
     'restore_supply',
     -- Orders (each checks live who the caller is)
     'create_order',
+    'create_offline_order',
     'void_order',
     'save_held_order',
     'discard_held_order',

@@ -442,6 +442,8 @@ export type Database = {
           date_key: string
           id: string
           note: string | null
+          offline_flags: string[]
+          offline_ref: string | null
           order_number: number
           payment_confirmed_at: string
           payment_confirmed_by: string | null
@@ -451,6 +453,7 @@ export type Database = {
           staff_id: string | null
           staff_name: string
           status: string
+          synced_at: string | null
           total: number
           void_reason: string | null
           voided_at: string | null
@@ -466,6 +469,8 @@ export type Database = {
           date_key: string
           id?: string
           note?: string | null
+          offline_flags?: string[]
+          offline_ref?: string | null
           order_number: number
           payment_confirmed_at: string
           payment_confirmed_by?: string | null
@@ -475,6 +480,7 @@ export type Database = {
           staff_id?: string | null
           staff_name: string
           status?: string
+          synced_at?: string | null
           total: number
           void_reason?: string | null
           voided_at?: string | null
@@ -490,6 +496,8 @@ export type Database = {
           date_key?: string
           id?: string
           note?: string | null
+          offline_flags?: string[]
+          offline_ref?: string | null
           order_number?: number
           payment_confirmed_at?: string
           payment_confirmed_by?: string | null
@@ -499,6 +507,7 @@ export type Database = {
           staff_id?: string | null
           staff_name?: string
           status?: string
+          synced_at?: string | null
           total?: number
           void_reason?: string | null
           voided_at?: string | null
@@ -929,6 +938,20 @@ export type Database = {
       archive_item: { Args: { p_item_id: string }; Returns: undefined }
       archive_supply: { Args: { p_supply_id: string }; Returns: undefined }
       business_code_available: { Args: { p_code: string }; Returns: boolean }
+      create_offline_order: {
+        Args: {
+          p_client_order_id: string
+          p_customer_name: string
+          p_customer_phone: string
+          p_lines: Json
+          p_note: string
+          p_offline_ref: string
+          p_payment_method: string
+          p_payment_reference: string
+          p_sold_at: string
+        }
+        Returns: Json
+      }
       create_order: {
         Args: {
           p_client_order_id: string

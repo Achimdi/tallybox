@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { checkOrder, normalizeCart, type CartLine } from '@/domain/orders'
+import { OFFLINE_FLAGS } from '@/domain/offline'
 import { cleanWatermark, WATERMARK_KINDS } from '@/domain/receiptWatermark'
 import { isLogoDataUrl } from '@/domain/rules'
 import { dateKey, isDateKey } from '@/lib/dates'
@@ -39,7 +40,7 @@ import {
  */
 
 export const ORDER_COLUMNS =
-  'id, order_number, status, staff_id, staff_name, total, payment_method, payment_reference, payment_confirmed_by_name, payment_confirmed_at, customer_name, customer_phone, note, date_key, created_at, voided_at, voided_by_name, void_reason, order_lines(item_id, name, unit_price, qty, line_total, line_no)'
+  'id, order_number, status, staff_id, staff_name, total, payment_method, payment_reference, payment_confirmed_by_name, payment_confirmed_at, customer_name, customer_phone, note, date_key, created_at, voided_at, voided_by_name, void_reason, offline_ref, offline_flags, order_lines(item_id, name, unit_price, qty, line_total, line_no)'
 
 export const orderRow = z.object({
   id: z.string(),
@@ -60,6 +61,8 @@ export const orderRow = z.object({
   voided_at: z.string().nullable(),
   voided_by_name: z.string().nullable(),
   void_reason: z.string().nullable(),
+  offline_ref: z.string().nullable(),
+  offline_flags: z.array(z.enum(OFFLINE_FLAGS)),
   order_lines: z.array(
     z.object({
       item_id: z.string(),
@@ -138,7 +141,25 @@ export function toOrder(row: z.infer<typeof orderRow>): Order {
         quantity: line.qty,
         lineTotal: line.line_total,
       })),
+    offlineRef: row.offline_ref,
+    offlineFlags: row.offline_flags,
   }
+}
+
+/** What create_offline_order answers. */
+const offlineResult = z.object({
+  id: z.string(),
+  order_number: z.coerce.number(),
+  created_at: z.string(),
+  date_key: z.string(),
+  total: z.coerce.number(),
+  offline_flags: z.array(z.enum(OFFLINE_FLAGS)),
+})
+
+/** Text as the database keeps it: spaces collapsed, blank means none. */
+function cleaned(value: string): string | null {
+  const text = value.replace(/\s+/g, ' ').trim()
+  return text === '' ? null : text
 }
 
 function toHeldOrder(
@@ -272,6 +293,73 @@ export function createOrdersApi(
         throw thrown
       }
       return readOrder(orderId)
+    },
+
+    async createOffline(input) {
+      const { userId } = await requireRole(['owner', 'staff'])
+      const result = await rpc(
+        'create_offline_order',
+        {
+          p_client_order_id: input.clientOrderId,
+          p_offline_ref: input.offlineRef,
+          p_sold_at: input.soldAt,
+          p_lines: input.lines.map((line) => ({
+            item_id: line.itemId,
+            quantity: line.quantity,
+            unit_price: line.unitPrice,
+            name: line.name,
+          })),
+          p_payment_method: input.paymentMethod,
+          p_payment_reference: input.paymentReference,
+          p_customer_name: input.customerName,
+          p_customer_phone: input.customerPhone,
+          p_note: input.note,
+        },
+        offlineResult,
+      )
+      try {
+        return await readOrder(result.id)
+      } catch (thrown) {
+        // Staff only read today's orders; one sold on an earlier day is built
+        // from what was sent and what the database answered.
+        if (!(thrown instanceof AppError) || thrown.code !== 'not_found') throw thrown
+        const { data } = await client
+          .from('profiles')
+          .select('display_name')
+          .eq('id', userId)
+          .maybeSingle()
+        const staffName = data?.display_name ?? ''
+        const createdAt = isoTime(result.created_at)
+        return {
+          id: result.id,
+          orderNumber: result.order_number,
+          status: 'completed',
+          staffId: userId,
+          staffName,
+          total: result.total,
+          paymentMethod: input.paymentMethod,
+          paymentReference: cleaned(input.paymentReference),
+          paymentConfirmedByName: staffName,
+          paymentConfirmedAt: createdAt,
+          customerName: cleaned(input.customerName),
+          customerPhone: cleaned(input.customerPhone),
+          note: cleaned(input.note),
+          dateKey: result.date_key,
+          createdAt,
+          voidedAt: null,
+          voidedByName: null,
+          voidReason: null,
+          lines: input.lines.map((line) => ({
+            itemId: line.itemId,
+            name: cleaned(line.name) ?? line.name,
+            unitPrice: line.unitPrice,
+            quantity: line.quantity,
+            lineTotal: line.unitPrice * line.quantity,
+          })),
+          offlineRef: input.offlineRef,
+          offlineFlags: result.offline_flags,
+        }
+      }
     },
 
     async listMine() {
