@@ -12,8 +12,9 @@ function subscribe(onChange: () => void): () => void {
 /**
  * True while the browser reports a network connection.
  *
- * Tallybox is online-only. Use this to show the offline banner and to disable
- * actions that need the server (confirm order, void, restock, adjust).
+ * Offline, selling carries on (features/offline keeps the sales on the phone).
+ * Use this to show the offline banner and to disable the other actions that
+ * need the server (void, restock, adjust, settings…).
  */
 export function useOnlineStatus(): boolean {
   return useSyncExternalStore(

@@ -139,7 +139,7 @@ const FAQ: readonly { question: string; answer: string }[] = [
   {
     question: 'What if the internet goes down?',
     answer:
-      'Tallybox needs the internet, so every sale is checked against the latest stock and two people can never sell the last item twice. When you are offline it tells you and waits.',
+      'Keep selling. A phone that is signed in keeps taking orders and printing receipts without the internet, and sends the sales when the connection is back. Stock counts, reports and settings wait until then.',
   },
   {
     question: 'Is my business data private?',

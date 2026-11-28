@@ -4,8 +4,9 @@
  * Browser storage can be blocked (private windows, strict settings), and then
  * every call throws. These never throw: they just behave as if nothing is stored.
  *
- * Only store small, non-sensitive preferences here (a remembered business code,
- * a dismissed hint). Never store passwords or business data.
+ * Store small preferences here (a remembered business code, a dismissed hint),
+ * never passwords. The one place that keeps business data is offline selling
+ * (features/offline), which needs a copy of the items and the unsent sales.
  */
 
 type StorageKind = 'local' | 'session'
@@ -31,6 +32,18 @@ export function writeStored(kind: StorageKind, key: string, value: string): void
     storageFor(kind)?.setItem(key, value)
   } catch {
     // Storage is full or blocked. The preference just won't be remembered.
+  }
+}
+
+/** Like writeStored, but says whether it was really kept (false when full or blocked). */
+export function writeStoredChecked(kind: StorageKind, key: string, value: string): boolean {
+  try {
+    const storage = storageFor(kind)
+    if (!storage) return false
+    storage.setItem(key, value)
+    return storage.getItem(key) === value
+  } catch {
+    return false
   }
 }
 

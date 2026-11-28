@@ -16,7 +16,10 @@ export interface ReceiptData {
   phone: string | null
   logoUrl: string | null
   footer: string | null
+  /** "#0048", or the offline code ("OFF-K7QM-0003") until an offline sale is sent. */
   orderNumber: string
+  /** For a sent offline sale: the code on its first receipt. */
+  offlineRef: string | null
   dateTime: string
   staffName: string
   lines: { name: string; quantity: number; unitPrice: string; lineTotal: string }[]
@@ -40,7 +43,9 @@ export function buildReceipt(order: Order, settings: BusinessSettings): ReceiptD
     phone: settings.phone,
     logoUrl: settings.logoUrl,
     footer: settings.receiptFooter,
-    orderNumber: formatOrderNumber(order.orderNumber),
+    orderNumber:
+      order.orderNumber > 0 ? formatOrderNumber(order.orderNumber) : (order.offlineRef ?? ''),
+    offlineRef: order.orderNumber > 0 ? order.offlineRef : null,
     dateTime: formatDateTime(new Date(order.createdAt), settings.timezone),
     staffName: order.staffName,
     lines: order.lines.map((line) => ({

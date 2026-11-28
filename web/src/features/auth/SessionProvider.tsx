@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useApi } from '@/api/context'
-import type { BlockedNotice, SessionResult } from '@/api/types'
+import type { BlockedNotice, SessionResult, SessionUser } from '@/api/types'
 import { AppError, toAppError, type AppErrorCode } from '@/lib/errors'
 import { logger } from '@/lib/logger'
+import { readStored, removeStored, writeStored } from '@/lib/storage'
 import {
   SessionContext,
   type SessionContextValue,
@@ -21,7 +22,30 @@ import {
  *
  * This decides which SCREENS show. It is not security: the database refuses
  * the data regardless of what the browser thinks.
+ *
+ * Offline selling: the person last signed in on this phone is remembered. If
+ * the app starts with no connection, it carries on as them (their sign-in is
+ * still on the phone) so they can keep selling, and checks properly once the
+ * connection is back. Signing out, or being blocked, forgets them.
  */
+
+const LAST_USER_KEY = 'tb.session.user'
+
+function rememberUser(user: SessionUser | null) {
+  if (user) writeStored('local', LAST_USER_KEY, JSON.stringify(user))
+  else removeStored('local', LAST_USER_KEY)
+}
+
+function rememberedUser(): SessionUser | null {
+  const raw = readStored('local', LAST_USER_KEY)
+  if (!raw) return null
+  try {
+    const user = JSON.parse(raw) as SessionUser
+    return typeof user.id === 'string' && typeof user.role === 'string' ? user : null
+  } catch {
+    return null
+  }
+}
 
 /** Do not re-ask more often than this on focus changes. */
 const RECHECK_MIN_GAP_MS = 5000
@@ -51,11 +75,14 @@ export function SessionProvider({ children, initial, initialBlocked }: SessionPr
 
   const apply = useCallback((result: SessionResult | null) => {
     if (result === null) {
+      rememberUser(null)
       setSession({ status: 'signed_out' })
     } else if (result.kind === 'blocked') {
+      rememberUser(null)
       setBlocked(result.notice)
       setSession({ status: 'signed_out' })
     } else {
+      rememberUser(result.user)
       setSession({ status: 'signed_in', user: result.user })
     }
   }, [])
@@ -73,8 +100,13 @@ export function SessionProvider({ children, initial, initialBlocked }: SessionPr
         const appError = toAppError(error)
         logger.warn('session_check_failed', { code: appError.code })
         // Offline or a hiccup: keep whoever was signed in as they were. On a
-        // cold start there is nobody yet, so show the welcome screen.
-        setSession((current) => (current.status === 'loading' ? { status: 'signed_out' } : current))
+        // cold start with no connection, carry on as the person last signed in
+        // here (so they can keep selling); otherwise show the welcome screen.
+        const offlineUser = appError.code === 'offline' ? rememberedUser() : null
+        setSession((current) => {
+          if (current.status !== 'loading') return current
+          return offlineUser ? { status: 'signed_in', user: offlineUser } : { status: 'signed_out' }
+        })
       }
     },
     [api, apply],
@@ -120,6 +152,7 @@ export function SessionProvider({ children, initial, initialBlocked }: SessionPr
   )
 
   const signOut = useCallback(() => {
+    rememberUser(null)
     setSession({ status: 'signed_out' })
     queryClient.clear()
     void api.auth.signOut().catch(() => undefined)

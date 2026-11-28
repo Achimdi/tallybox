@@ -1,3 +1,4 @@
+import { isAuthRetryableFetchError } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { PASSWORD_MAX, PASSWORD_MIN, staffEmail } from '@/domain/rules'
 import { AppError, type AppErrorCode } from '@/lib/errors'
@@ -315,8 +316,15 @@ export function createAccountsApi(client: TallyboxClient, options: SupabaseApiOp
     },
 
     async getSession() {
-      const { data } = await client.auth.getSession()
-      if (!data.session) return null
+      const { data, error } = await client.auth.getSession()
+      if (!data.session) {
+        // An expired sign-in that couldn't be renewed for lack of a connection
+        // is still a sign-in: say "offline", not "signed out".
+        if (error && (isAuthRetryableFetchError(error) || !options.isOnline())) {
+          throw new AppError('offline', { cause: error })
+        }
+        return null
+      }
       let result: SessionResult
       try {
         result = await sessionState(false)

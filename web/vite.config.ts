@@ -161,6 +161,10 @@ export default defineConfig({
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/version\.json$/],
         cleanupOutdatedCaches: true,
+        // Take charge of the open page as soon as the app is first cached, so
+        // selling offline works without reopening it first. Updates still wait
+        // for Refresh (registerType 'prompt'): this only affects the first install.
+        clientsClaim: true,
       },
     }),
   ],

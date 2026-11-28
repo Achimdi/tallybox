@@ -5,9 +5,9 @@ import { toAppError, type AppErrorCode } from '@/lib/errors'
 const RETRYABLE: readonly AppErrorCode[] = ['offline', 'server', 'unknown']
 
 /**
- * TanStack Query holds data read from the server (items, orders, reports).
- * It lives in memory only: nothing is saved on the device, and the service
- * worker never caches API responses.
+ * TanStack Query holds data read from the server (items, orders, reports), in
+ * memory only. The service worker never caches API responses. The one copy
+ * kept on the device is what offline selling needs (features/offline).
  */
 export function createQueryClient(): QueryClient {
   return new QueryClient({

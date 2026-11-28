@@ -28,6 +28,7 @@ const SuspendedPage = lazy(() => import('@/features/auth/SuspendedPage'))
 // Selling (staff and owners)
 const NewOrderPage = lazy(() => import('@/features/orders/NewOrderPage'))
 const OrderSuccessPage = lazy(() => import('@/features/orders/OrderSuccessPage'))
+const OfflineSalePage = lazy(() => import('@/features/offline/OfflineSalePage'))
 const MyOrdersPage = lazy(() => import('@/features/orders/MyOrdersPage'))
 const OrderDetailPage = lazy(() => import('@/features/orders/OrderDetailPage'))
 const StaffItemsPage = lazy(() => import('@/features/items/StaffItemsPage'))
@@ -118,6 +119,7 @@ export const routes: RouteObject[] = [
               { path: 'orders', Component: MyOrdersPage },
               { path: 'orders/:orderId', Component: OrderDetailPage },
               { path: 'orders/:orderId/done', Component: OrderSuccessPage },
+              { path: 'orders/offline/:clientOrderId', Component: OfflineSalePage },
               { path: 'items', Component: StaffItemsPage },
               { path: 'profile', Component: ProfilePage },
             ],
@@ -139,6 +141,7 @@ export const routes: RouteObject[] = [
               { path: 'orders', Component: OwnerOrdersPage },
               { path: 'orders/:orderId', Component: OrderDetailPage },
               { path: 'orders/:orderId/done', Component: OrderSuccessPage },
+              { path: 'orders/offline/:clientOrderId', Component: OfflineSalePage },
               { path: 'items', Component: OwnerItemsPage },
               { path: 'items/new', Component: ItemFormPage },
               { path: 'items/:itemId', Component: ItemDetailPage },

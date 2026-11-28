@@ -12,6 +12,7 @@ import { ErrorState } from '@/components/states'
 import { StatusChip } from '@/components/StatusChip'
 import { TextField } from '@/components/TextField'
 import { useToast } from '@/components/toast-context'
+import { OFFLINE_FLAG_LABEL } from '@/domain/offline'
 import { formatOrderNumber, paymentMethodLabel } from '@/domain/orders'
 import { STOCK_LIMITS } from '@/domain/stock'
 import { useSessionUser } from '@/features/auth/session'
@@ -139,7 +140,24 @@ export default function OrderDetailPage() {
       <header className="flex flex-wrap items-center gap-3">
         <h1 className="text-title-lg text-ink">Order {formatOrderNumber(data.orderNumber)}</h1>
         <StatusChip status={data.status} />
+        {data.offlineRef ? <StatusChip status="sold_offline" /> : null}
       </header>
+
+      {data.offlineRef ? (
+        <Banner
+          tone={data.offlineFlags.length > 0 ? 'warning' : 'info'}
+          title={`Sold offline as ${data.offlineRef}`}
+          description={[
+            'Made without the internet and sent later. Its first receipt shows this code.',
+            ...data.offlineFlags.map((flag) => `${OFFLINE_FLAG_LABEL[flag]}.`),
+            data.offlineFlags.includes('stock_short')
+              ? 'More was sold than was counted, so the count stopped at 0: check it with a stock count.'
+              : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        />
+      ) : null}
 
       {data.status === 'voided' ? (
         <Banner

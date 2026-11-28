@@ -29,6 +29,7 @@ export function WatermarkPreview({
     logoUrl,
     footer: footer.trim() || null,
     orderNumber: '#0001',
+    offlineRef: null,
     dateTime: 'Example receipt',
     staffName: 'Staff',
     lines: [

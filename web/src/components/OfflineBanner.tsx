@@ -2,8 +2,9 @@ import { WifiOff } from 'lucide-react'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
 
 /**
- * Tallybox needs the internet. While offline, this banner says so, and screens
- * disable the actions that need the server.
+ * While offline, this banner says so. Selling carries on (sales are kept on
+ * the phone and sent later); screens disable everything else that needs the
+ * server.
  */
 export function OfflineBanner() {
   const online = useOnlineStatus()
@@ -13,7 +14,10 @@ export function OfflineBanner() {
       {online ? null : (
         <div className="flex items-center justify-center gap-2 bg-grey-900 px-4 py-2.5 text-label text-white">
           <WifiOff aria-hidden="true" className="size-4 shrink-0" />
-          <span>You&apos;re offline. Orders and stock changes are paused until you reconnect.</span>
+          <span>
+            You&apos;re offline. You can keep selling: sales are kept on this phone and sent when
+            you reconnect. Other changes wait until then.
+          </span>
         </div>
       )}
     </div>

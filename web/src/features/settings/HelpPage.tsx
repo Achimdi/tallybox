@@ -34,9 +34,9 @@ const TOPICS: readonly { question: string; answer: ReactNode }[] = [
       'Turn their account off from More, then Staff. They are signed out and cannot sign in again. Their past orders are kept.',
   },
   {
-    question: 'Why does Tallybox need the internet?',
+    question: 'What if the internet goes off?',
     answer:
-      'Every sale is checked against the latest stock on the server, so two people can never sell the last item twice. When you are offline, Tallybox tells you and waits.',
+      'Keep selling. A phone that is signed in sells from its own copy of your items: confirm as usual and share or print the receipt, which shows a code like OFF-K7QM-0003. The sale stays on that phone and is sent when the internet is back, where it gets its order number. If other phones sold the same stock meanwhile, the count stops at 0 and the owner sees the order flagged. Voids, restocks, stock counts, reports and settings wait for the internet. To sell offline, a phone must have opened New order once while online.',
   },
   {
     question: 'My access is ending',

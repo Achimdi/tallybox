@@ -2,7 +2,6 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { LogOut } from 'lucide-react'
 import { useForm } from 'react-hook-form'
-import { useNavigate } from 'react-router'
 import { z } from 'zod'
 import { useApi } from '@/api/context'
 import { ErrorBanner } from '@/components/Banner'
@@ -13,9 +12,10 @@ import { PasswordField } from '@/components/PasswordField'
 import { SectionHeader } from '@/components/SectionHeader'
 import { useToast } from '@/components/toast-context'
 import { PASSWORD_MAX, PASSWORD_MIN } from '@/domain/rules'
-import { useSession, useSessionUser } from '@/features/auth/session'
+import { useSessionUser } from '@/features/auth/session'
 import { toAppError, userMessage } from '@/lib/errors'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
+import { useGuardedSignOut } from '@/features/offline/useGuardedSignOut'
 
 const schema = z
   .object({
@@ -39,8 +39,7 @@ const ROLE_LABEL = { staff: 'Staff', owner: 'Owner', super_admin: 'Developer' } 
 export default function ProfilePage() {
   const api = useApi()
   const user = useSessionUser()
-  const { signOut } = useSession()
-  const navigate = useNavigate()
+  const guarded = useGuardedSignOut()
   const toast = useToast()
   const online = useOnlineStatus()
   const change = useMutation({
@@ -143,14 +142,12 @@ export default function ProfilePage() {
 
       <Button
         variant="secondary"
-        onClick={() => {
-          void navigate('/', { replace: true })
-          signOut()
-        }}
+        onClick={guarded.signOut}
         leadingIcon={<LogOut aria-hidden="true" className="size-5" />}
       >
         Sign out
       </Button>
+      {guarded.dialog}
     </div>
   )
 }

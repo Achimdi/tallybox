@@ -22,7 +22,9 @@ import {
 } from '@/domain/orders'
 import { describeSupplyShortfall } from '@/domain/supplies'
 import { useSessionUser } from '@/features/auth/session'
-import { toAppError, type AppError } from '@/lib/errors'
+import { addPendingSale, nextOfflineRef } from '@/features/offline/offlineStore'
+import { offlineInputFromCart } from '@/features/offline/offlineSale'
+import { AppError, toAppError } from '@/lib/errors'
 import { formatMoney } from '@/lib/money'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
 import { useCreateOrder, useSaveHeldOrder } from './api'
@@ -77,17 +79,52 @@ export function CartPanel({ items, supplies, onDone }: CartPanelProps) {
   const empty = cart.lines.length === 0
   const busy = createOrder.isPending || saveHeld.isPending
 
+  // Offline, confirming keeps the sale on this phone; it is sent once online.
   const canConfirm =
-    online &&
-    !empty &&
-    !hasProblems &&
-    cart.paymentMethod !== null &&
-    cart.paymentConfirmed &&
-    !busy
+    !empty && !hasProblems && cart.paymentMethod !== null && cart.paymentConfirmed && !busy
+
+  /** Keeps the sale on this phone, to be sent once online, and shows its receipt. */
+  const saveOffline = async () => {
+    if (!cart.paymentMethod) return
+    const input = offlineInputFromCart({
+      clientOrderId: cart.clientOrderId,
+      offlineRef: nextOfflineRef(),
+      soldAt: new Date(),
+      lines: cart.lines,
+      itemsById,
+      paymentMethod: cart.paymentMethod,
+      paymentReference: cart.paymentReference,
+      customerName: cart.customerName,
+      customerPhone: cart.customerPhone,
+      note: cart.note,
+    })
+    const kept =
+      input !== null &&
+      addPendingSale(user.id, {
+        input,
+        staffName: user.displayName,
+        total,
+        status: 'waiting',
+        problem: null,
+        heldOrderId: cart.heldOrderId,
+      })
+    setConfirming(false)
+    if (!kept) {
+      setError(new AppError('offline_save_failed'))
+      return
+    }
+    clear()
+    onDone?.()
+    await navigate(`${portalBase(user.role)}/orders/offline/${input.clientOrderId}`)
+  }
 
   const confirm = async () => {
     if (!cart.paymentMethod) return
     setError(null)
+    if (!online) {
+      await saveOffline()
+      return
+    }
     try {
       const order = await createOrder.mutateAsync({
         clientOrderId: cart.clientOrderId,
@@ -105,8 +142,15 @@ export function CartPanel({ items, supplies, onDone }: CartPanelProps) {
       onDone?.()
       await navigate(`${portalBase(user.role)}/orders/${order.id}/done`)
     } catch (thrown) {
+      const appError = toAppError(thrown)
+      // The connection dropped on the way: keep it on the phone instead. If the
+      // order did reach the server, sending it later returns that same order.
+      if (appError.code === 'offline') {
+        await saveOffline()
+        return
+      }
       setConfirming(false)
-      setError(toAppError(thrown))
+      setError(appError)
     }
   }
 
@@ -338,7 +382,7 @@ export function CartPanel({ items, supplies, onDone }: CartPanelProps) {
         open={confirming}
         onOpenChange={setConfirming}
         title="Confirm this order?"
-        description={`${formatMoney(total, currency)} paid by ${cart.paymentMethod ? paymentMethodLabel(cart.paymentMethod).toLowerCase() : ''}. Stock goes down straight away.`}
+        description={`${formatMoney(total, currency)} paid by ${cart.paymentMethod ? paymentMethodLabel(cart.paymentMethod).toLowerCase() : ''}. ${online ? 'Stock goes down straight away.' : "You're offline: the sale is kept on this phone and sent when you're back online."}`}
         confirmLabel="Confirm order"
         loading={createOrder.isPending}
         onConfirm={() => void confirm()}

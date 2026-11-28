@@ -258,6 +258,10 @@ export default function GalleryPage() {
           <StatusChip status="completed" />
           <StatusChip status="voided" />
           <StatusChip status="held" />
+          <StatusChip status="waiting_to_send" />
+          <StatusChip status="send_failed" />
+          <StatusChip status="sold_offline" />
+          <StatusChip status="check_this" />
           <StatusChip status="in_stock" />
           <StatusChip status="low_stock" />
           <StatusChip status="out_of_stock" />

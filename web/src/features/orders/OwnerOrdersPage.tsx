@@ -22,6 +22,8 @@ import { useSessionUser } from '@/features/auth/session'
 import { useStaffList } from '@/features/staff/api'
 import { addDays, dateKey, formatDateTime, formatTime } from '@/lib/dates'
 import { PRESETS, rangeFor, type Preset } from '@/lib/periods'
+import { PendingSalesList } from '@/features/offline/PendingSales'
+import { useOnlineStatus } from '@/lib/useOnlineStatus'
 import { useHeldOrders, useOrderList } from './api'
 import { HeldOrdersList, itemCount } from './HeldOrdersList'
 
@@ -41,6 +43,7 @@ function OrdersTab() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | ''>('')
   const [search, setSearch] = useState('')
 
+  const online = useOnlineStatus()
   const range = rangeFor(preset, today) ?? { from: customFrom, to: customTo }
   const orders = useOrderList({
     from: range.from,
@@ -56,7 +59,16 @@ function OrdersTab() {
   const filtered = staffId !== '' || status !== '' || paymentMethod !== '' || search.trim() !== ''
 
   let list
-  if (orders.isPending) {
+  if (orders.isPending && !online) {
+    list = (
+      <div className="rounded-card border border-line bg-surface-raised">
+        <EmptyState
+          title="You're offline"
+          description="Recorded orders show here when you reconnect. Sales made offline are listed above."
+        />
+      </div>
+    )
+  } else if (orders.isPending) {
     list = <SkeletonList rows={5} label="Loading orders" />
   } else if (orders.isError) {
     list = (
@@ -94,7 +106,11 @@ function OrdersTab() {
                 order.staffName,
                 itemCount(order.lines),
                 paymentMethodLabel(order.paymentMethod),
-              ].join(' · ')}
+                order.offlineRef ? `Sold offline (${order.offlineRef})` : null,
+                order.offlineFlags.length > 0 ? 'Check this' : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
               trailing={
                 order.status === 'voided' ? (
                   <StatusChip status="voided" />
@@ -195,6 +211,7 @@ export default function OwnerOrdersPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-title-lg text-ink">Orders</h1>
+      <PendingSalesList />
       <Tabs
         label="Orders"
         value={tab}

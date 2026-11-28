@@ -1,8 +1,11 @@
 import { LogOut } from 'lucide-react'
-import { Outlet, useNavigate } from 'react-router'
+import { Outlet } from 'react-router'
 import { BottomNav, SideRail } from '@/components/AppNav'
 import { LogoSymbol } from '@/components/brand/Logo'
 import { useSession } from '@/features/auth/session'
+import { OfflineSync } from '@/features/offline/OfflineSync'
+import { PendingSalesNotice } from '@/features/offline/PendingSales'
+import { useGuardedSignOut } from '@/features/offline/useGuardedSignOut'
 import { PORTAL_NAV, type Portal } from '../paths'
 import { PageTransition } from './PageTransition'
 
@@ -21,9 +24,11 @@ interface PortalLayoutProps {
  * a side rail, with content centered at a comfortable maximum width.
  */
 export function PortalLayout({ portal }: PortalLayoutProps) {
-  const { session, signOut } = useSession()
-  const navigate = useNavigate()
+  const { session } = useSession()
+  const { signOut, dialog: signOutDialog } = useGuardedSignOut()
   const items = PORTAL_NAV[portal]
+  // Shops sell offline; the developer area has nothing to send.
+  const sells = portal !== 'admin' && session.status === 'signed_in'
   const user = session.status === 'signed_in' ? session.user : null
 
   return (
@@ -50,11 +55,7 @@ export function PortalLayout({ portal }: PortalLayoutProps) {
           </div>
           <button
             type="button"
-            onClick={() => {
-              // Leave first: the hidden developer area answers "not found" once signed out.
-              void navigate('/', { replace: true })
-              signOut()
-            }}
+            onClick={signOut}
             aria-label="Sign out"
             className="flex size-12 items-center justify-center rounded-control text-ink-muted hover:bg-surface-sunken hover:text-ink"
           >
@@ -62,6 +63,9 @@ export function PortalLayout({ portal }: PortalLayoutProps) {
           </button>
         </div>
       </header>
+      {sells ? <PendingSalesNotice /> : null}
+      {sells ? <OfflineSync /> : null}
+      {signOutDialog}
 
       {/* Bottom padding keeps content clear of the phone navigation bar. */}
       <main id="main" className="mx-auto w-full max-w-5xl px-4 pt-6 pb-28 md:pb-10">

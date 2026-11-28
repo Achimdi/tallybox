@@ -118,6 +118,12 @@ export function ReceiptDocument({ receipt, paper }: { receipt: ReceiptData; pape
       <dl className="grid grid-cols-[auto_1fr] gap-x-2">
         <dt>Receipt</dt>
         <dd className="text-right font-semibold">{receipt.orderNumber}</dd>
+        {receipt.offlineRef ? (
+          <>
+            <dt>Offline code</dt>
+            <dd className="text-right">{receipt.offlineRef}</dd>
+          </>
+        ) : null}
         <dt>Date</dt>
         <dd className="text-right">{receipt.dateTime}</dd>
         <dt>Served by</dt>

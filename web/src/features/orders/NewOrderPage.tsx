@@ -1,6 +1,7 @@
 import { CirclePause } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Banner } from '@/components/Banner'
 import { BottomSheet } from '@/components/BottomSheet'
 import { Button, ButtonLink } from '@/components/Button'
 import { CartBar } from '@/components/CartBar'
@@ -11,9 +12,11 @@ import { Skeleton } from '@/components/Skeleton'
 import { EmptyState, ErrorState } from '@/components/states'
 import { cartCount } from '@/domain/orders'
 import { useSessionUser } from '@/features/auth/session'
-import { categoriesOf, matchesSearch, useItems } from '@/features/items/api'
+import { categoriesOf, matchesSearch } from '@/features/items/api'
+import { useSellingData } from '@/features/offline/useSellingData'
+import { formatDateTime } from '@/lib/dates'
 import { useMediaQuery, WIDE_SCREEN } from '@/lib/useMediaQuery'
-import { useSupplies } from '@/features/supplies/api'
+import { useOnlineStatus } from '@/lib/useOnlineStatus'
 import { useHeldOrders } from './api'
 import { CartPanel } from './CartPanel'
 import { useCart } from './cartStore'
@@ -32,18 +35,21 @@ const ALL = '__all__'
 export default function NewOrderPage() {
   const user = useSessionUser()
   const currency = user.currencyCode ?? 'NGN'
-  const items = useItems()
-  const supplies = useSupplies()
+  // Live items when online; this phone's saved copy when offline.
+  const selling = useSellingData()
   const { cart, add } = useCart(user.id)
   const wide = useMediaQuery(WIDE_SCREEN)
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState(ALL)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [heldOpen, setHeldOpen] = useState(false)
+  const online = useOnlineStatus()
   const held = useHeldOrders()
   const heldCount = held.data?.length ?? 0
 
-  const forSale = useMemo(() => (items.data ?? []).filter((item) => item.active), [items.data])
+  const sellingItems = selling.status === 'ready' ? selling.items : undefined
+  const sellingSupplies = selling.status === 'ready' ? selling.supplies : []
+  const forSale = useMemo(() => (sellingItems ?? []).filter((item) => item.active), [sellingItems])
   const categories = useMemo(
     () => [
       { value: ALL, label: 'All' },
@@ -56,7 +62,7 @@ export default function NewOrderPage() {
   )
   const inCart = new Map(cart.lines.map((line) => [line.itemId, line.quantity]))
   // What the cart may still take: own stock and shared supplies, with the cart counted.
-  const stock = sellingStock(forSale, supplies.data ?? [], cart.lines)
+  const stock = sellingStock(forSale, sellingSupplies, cart.lines)
   const total = cart.lines.reduce(
     (sum, line) =>
       sum + (forSale.find((item) => item.id === line.itemId)?.price ?? 0) * line.quantity,
@@ -64,7 +70,7 @@ export default function NewOrderPage() {
   )
 
   let grid
-  if (items.isPending || supplies.isPending) {
+  if (selling.status === 'loading') {
     grid = (
       <div
         role="status"
@@ -76,13 +82,19 @@ export default function NewOrderPage() {
         ))}
       </div>
     )
-  } else if (items.isError || supplies.isError) {
+  } else if (selling.status === 'error' && !online) {
     grid = (
       <div className="rounded-card border border-line bg-surface-raised">
-        <ErrorState
-          error={items.error ?? supplies.error}
-          onRetry={() => void Promise.all([items.refetch(), supplies.refetch()])}
+        <EmptyState
+          title="This phone has no copy of your items yet"
+          description="Selling offline needs one visit to New order while online, so the phone can keep your items and prices. Reconnect, then try again."
         />
+      </div>
+    )
+  } else if (selling.status === 'error') {
+    grid = (
+      <div className="rounded-card border border-line bg-surface-raised">
+        <ErrorState error={selling.error} onRetry={selling.retry} />
       </div>
     )
   } else if (forSale.length === 0) {
@@ -166,6 +178,13 @@ export default function NewOrderPage() {
             </Button>
           ) : null}
         </div>
+        {selling.status === 'ready' && selling.fromSnapshot ? (
+          <Banner
+            tone="info"
+            title="Selling offline"
+            description={`From this phone's copy of your items${selling.savedAt ? `, saved ${formatDateTime(new Date(selling.savedAt), user.timezone ?? 'UTC')}` : ''}. Sales are kept here and sent when you're back online.`}
+          />
+        ) : null}
         <SearchBar
           value={search}
           onChange={setSearch}
@@ -189,7 +208,7 @@ export default function NewOrderPage() {
           className="sticky top-20 flex max-h-[calc(100dvh-6rem)] flex-col gap-3 overflow-y-auto rounded-card border border-line bg-surface-raised p-5 shadow-soft"
         >
           <h2 className="text-title text-ink">Cart</h2>
-          <CartPanel items={items.data ?? []} supplies={supplies.data ?? []} />
+          <CartPanel items={forSale} supplies={sellingSupplies} />
         </aside>
       ) : (
         <>
@@ -208,8 +227,8 @@ export default function NewOrderPage() {
           )}
           <BottomSheet open={sheetOpen} onOpenChange={setSheetOpen} title="Cart">
             <CartPanel
-              items={items.data ?? []}
-              supplies={supplies.data ?? []}
+              items={forSale}
+              supplies={sellingSupplies}
               onDone={() => setSheetOpen(false)}
             />
           </BottomSheet>

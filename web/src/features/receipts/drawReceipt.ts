@@ -183,6 +183,7 @@ export async function drawReceipt(receipt: ReceiptData): Promise<HTMLCanvasEleme
 
     // Order details
     pair('Receipt', receipt.orderNumber, 14, 600)
+    if (receipt.offlineRef) pair('Offline code', receipt.offlineRef)
     pair('Date', receipt.dateTime)
     pair('Served by', receipt.staffName)
     if (receipt.customerName) pair('Customer', receipt.customerName)

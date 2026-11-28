@@ -4,7 +4,7 @@ import { SUPPORT_EMAIL, SUPPORT_INSTAGRAM } from '@/lib/config'
 import { DocumentPage, DocumentSection } from './DocumentPage'
 
 /** When this page last changed. Update it with every change to the text. */
-export const PRIVACY_UPDATED = '18 November 2026'
+export const PRIVACY_UPDATED = '28 November 2026'
 
 /** What Tallybox keeps, why, where, for how long, and what people can ask for. */
 export default function PrivacyPage() {
@@ -119,8 +119,12 @@ export default function PrivacyPage() {
         <DocumentSection id="device" title="On your phone or computer">
           <p>
             The app keeps your sign-in, a random device code (used only to limit repeated attempts)
-            and the order you are taking in your browser&apos;s storage. There are no advertising or
-            tracking cookies. The demo keeps its made-up data only in the browser you use it in.
+            and the order you are taking in your browser&apos;s storage. So that a shop can keep
+            selling without the internet, a phone that sells also keeps a copy of the items, prices
+            and shop details, and any sales made offline (with a customer&apos;s name or phone, if
+            typed in) until they reach Tallybox. Unsent sales stay on that phone, even after signing
+            out, until they are sent. There are no advertising or tracking cookies. The demo keeps
+            its made-up data only in the browser you use it in.
           </p>
         </DocumentSection>
 

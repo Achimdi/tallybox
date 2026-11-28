@@ -81,6 +81,10 @@ Tallybox is an installable web app. Its service worker caches only the app shell
 
 To release: bump `version` in `web/package.json` (and the root `package.json`), commit, and push to `main`.
 
+## Selling offline
+
+A phone that is signed in keeps selling without the internet. New order uses a copy of the items, prices and shop details that the app keeps on the phone each time it reads them online, and a confirmed sale is kept on the phone (with a code like `OFF-K7QM-0003` on its receipt) until it can be sent. The app sends waiting sales when the connection returns; the server records each one once, with its own time and prices, gives it the next order number, and never refuses it over stock (counts stop at 0 and the order is flagged for the owner). Everything else waits for the connection.
+
 ## Troubleshooting
 
 **Pages have no styling, or the build stops with "Tailwind found no class names".**

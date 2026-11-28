@@ -15,6 +15,11 @@ const USER_MESSAGES = {
     title: "You're offline",
     description: 'Check your internet connection, then try again.',
   },
+  offline_save_failed: {
+    title: "This sale couldn't be kept on the phone",
+    description:
+      "The phone's storage is full or blocked, so nothing was saved. Free up space, or reconnect to the internet, then confirm again.",
+  },
   unauthenticated: {
     title: 'Please sign in again',
     description: 'Your session has ended. Sign in to continue.',

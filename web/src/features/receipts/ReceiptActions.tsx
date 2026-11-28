@@ -64,6 +64,11 @@ export function ReceiptActions({ order }: { order: Order }) {
   )
 }
 
+/** The same actions for a receipt made on the phone, for example an offline sale. */
+export function ReceiptActionsFor(props: { receipt: ReceiptData; currencyCode: string }) {
+  return <Actions {...props} />
+}
+
 function Actions({ receipt, currencyCode }: { receipt: ReceiptData; currencyCode: string }) {
   const toast = useToast()
   const [busy, setBusy] = useState<ReceiptOutput['id'] | null>(null)

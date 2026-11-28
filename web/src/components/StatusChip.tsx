@@ -6,7 +6,10 @@ import {
   Check,
   CircleCheck,
   Clock,
+  CloudAlert,
+  CloudUpload,
   PackageX,
+  WifiOff,
   TriangleExclamationPoint,
   type LucideIcon,
 } from 'lucide-react'
@@ -17,6 +20,11 @@ export type ChipStatus =
   | 'completed'
   | 'voided'
   | 'held'
+  // Sales made offline
+  | 'waiting_to_send'
+  | 'send_failed'
+  | 'sold_offline'
+  | 'check_this'
   // Stock
   | 'in_stock'
   | 'low_stock'
@@ -50,6 +58,10 @@ const STYLES: Record<ChipStatus, ChipStyle> = {
   completed: { label: 'Completed', icon: CircleCheck, className: GOOD },
   voided: { label: 'Voided', icon: Ban, className: BAD },
   held: { label: 'Held', icon: Clock, className: WAITING },
+  waiting_to_send: { label: 'Waiting to send', icon: CloudUpload, className: WAITING },
+  send_failed: { label: "Couldn't send", icon: CloudAlert, className: BAD },
+  sold_offline: { label: 'Sold offline', icon: WifiOff, className: WAITING },
+  check_this: { label: 'Check this', icon: TriangleExclamationPoint, className: CAUTION },
   in_stock: { label: 'In stock', icon: Check, className: GOOD },
   low_stock: { label: 'Low stock', icon: TriangleExclamationPoint, className: CAUTION },
   out_of_stock: { label: 'Out of stock', icon: PackageX, className: BAD },
