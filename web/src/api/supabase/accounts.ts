@@ -482,6 +482,9 @@ export function createAccountsApi(client: TallyboxClient, options: SupabaseApiOp
             phone: z.string().nullable(),
             timezone: z.string(),
             currency_code: z.string(),
+            branches_enabled: z.boolean(),
+            max_branches: z.coerce.number(),
+            open_branch_count: z.coerce.number(),
           }),
         )
         const detail: AdminBusinessDetail = {
@@ -492,6 +495,9 @@ export function createAccountsApi(client: TallyboxClient, options: SupabaseApiOp
           phone: row.phone,
           timezone: row.timezone,
           currencyCode: row.currency_code,
+          branchesEnabled: row.branches_enabled,
+          maxBranches: row.max_branches,
+          openBranchCount: row.open_branch_count,
         }
         return detail
       })
@@ -550,6 +556,17 @@ export function createAccountsApi(client: TallyboxClient, options: SupabaseApiOp
           z.object({ url: z.string(), ownerEmail: z.string(), expiresAt: z.string() }),
         )
         return { ...link, simulated: false }
+      })
+    },
+
+    async setBranchLimits({ businessId, enabled, maxBranches }) {
+      return asDeveloper(async () => {
+        if (!isUuid(businessId)) throw new AppError('not_found')
+        await rpc(
+          'admin_set_branch_limits',
+          { p_business_id: businessId, p_enabled: enabled, p_max_branches: maxBranches },
+          z.unknown(),
+        )
       })
     },
 

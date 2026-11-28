@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { BusinessSettings, Item, OfflineOrderInput, Supply } from '@/api/types'
+import type { Branch, BusinessSettings, Item, OfflineOrderInput, Supply } from '@/api/types'
 import { offlineRef } from '@/domain/offline'
 import { deviceId } from '@/lib/device'
 import { readStored, removeStored, writeStored, writeStoredChecked } from '@/lib/storage'
@@ -21,6 +21,13 @@ import { readStored, removeStored, writeStored, writeStoredChecked } from '@/lib
 export interface SellingSnapshot {
   savedAt: string
   businessId: string
+  /**
+   * The branch whose stock this copy holds: offline, the phone sells there.
+   * Missing in copies saved before branches: the main branch.
+   */
+  branchId?: string | null
+  /** The business's branches, for receipts. Missing in older copies. */
+  branches?: Branch[]
   items: Item[]
   supplies: Supply[]
   settings: BusinessSettings

@@ -166,6 +166,9 @@ export async function drawReceipt(receipt: ReceiptData): Promise<HTMLCanvasEleme
       y += h + 12
     }
     text(receipt.businessName, { size: 20, weight: 700, align: 'center', gap: 2 })
+    if (receipt.branchName) {
+      text(receipt.branchName, { size: 14, weight: 600, align: 'center', gap: 2 })
+    }
     if (receipt.address) text(receipt.address, { size: 13, color: MUTED, align: 'center', gap: 0 })
     if (receipt.phone) text(receipt.phone, { size: 13, color: MUTED, align: 'center', gap: 0 })
 

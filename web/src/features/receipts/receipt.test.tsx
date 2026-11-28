@@ -26,11 +26,14 @@ const settings: BusinessSettings = {
   logoUrl: null,
   watermark: DEFAULT_WATERMARK,
   accessEndsAt: null,
+  branchesEnabled: false,
+  maxBranches: 1,
 }
 
 const order: Order = {
   id: 'o',
   orderNumber: 48,
+  branchId: 'main',
   status: 'completed',
   staffId: 's',
   staffName: 'Ada Eze',
@@ -96,6 +99,41 @@ describe('receipt content', () => {
     expect(buildReceipt(order, own).logoUrl).toBe(logoUrl)
     const none = { ...settings, watermark: { kind: 'none' as const, text: null, useLogo: false } }
     expect(buildReceipt(order, none).watermark).toBeNull()
+  })
+
+  it('names the branch, with its own address and phone, only when there is more than one', () => {
+    const main = {
+      id: 'main',
+      name: 'Main branch',
+      code: 'main',
+      address: null,
+      phone: null,
+      isDefault: true,
+      active: true,
+    }
+    const lekki = {
+      id: 'lekki',
+      name: 'Lekki',
+      code: 'lekki',
+      address: '1 Admiralty Way',
+      phone: null,
+      isDefault: false,
+      active: true,
+    }
+    expect(buildReceipt(order, settings, [main])).toMatchObject({
+      branchName: null,
+      address: '12 Example Street',
+    })
+    expect(buildReceipt(order, settings, [main, lekki])).toMatchObject({
+      branchName: 'Main branch',
+      address: '12 Example Street',
+      phone: '0801 000 0001',
+    })
+    expect(buildReceipt({ ...order, branchId: 'lekki' }, settings, [main, lekki])).toMatchObject({
+      branchName: 'Lekki',
+      address: '1 Admiralty Way',
+      phone: '0801 000 0001',
+    })
   })
 
   it('marks a voided order and names its files', () => {

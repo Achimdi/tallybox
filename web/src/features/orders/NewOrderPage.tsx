@@ -49,6 +49,7 @@ export default function NewOrderPage() {
 
   const sellingItems = selling.status === 'ready' ? selling.items : undefined
   const sellingSupplies = selling.status === 'ready' ? selling.supplies : []
+  const sellingBranchId = selling.status === 'ready' ? selling.branchId : null
   const forSale = useMemo(() => (sellingItems ?? []).filter((item) => item.active), [sellingItems])
   const categories = useMemo(
     () => [
@@ -208,7 +209,7 @@ export default function NewOrderPage() {
           className="sticky top-20 flex max-h-[calc(100dvh-6rem)] flex-col gap-3 overflow-y-auto rounded-card border border-line bg-surface-raised p-5 shadow-soft"
         >
           <h2 className="text-title text-ink">Cart</h2>
-          <CartPanel items={forSale} supplies={sellingSupplies} />
+          <CartPanel items={forSale} supplies={sellingSupplies} branchId={sellingBranchId} />
         </aside>
       ) : (
         <>
@@ -229,6 +230,7 @@ export default function NewOrderPage() {
             <CartPanel
               items={forSale}
               supplies={sellingSupplies}
+              branchId={sellingBranchId}
               onDone={() => setSheetOpen(false)}
             />
           </BottomSheet>

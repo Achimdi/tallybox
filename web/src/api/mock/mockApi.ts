@@ -14,6 +14,14 @@ import {
   REGISTER_ATTEMPTS_PER_HOUR,
   redeemByFromDays,
 } from '@/domain/activationCodes'
+import {
+  BRANCH_LIMITS,
+  canOpenBranch,
+  isValidBranchCode,
+  isValidMaxBranches,
+  normalizeBranchCode,
+  sortBranches,
+} from '@/domain/branches'
 import { hitRateLimit, type RateCounters } from '@/domain/rateLimit'
 import {
   isValidBusinessCode,
@@ -66,6 +74,8 @@ import type {
   AdminBusiness,
   AdminBusinessDetail,
   BlockedNotice,
+  Branch,
+  BranchInput,
   SessionResult,
   SessionUser,
   StaffMember,
@@ -85,6 +95,8 @@ import {
   browserStorage,
   MockStore,
   type KeyValueStorage,
+  type MockBranch,
+  type MockBranchStock,
   type MockBusiness,
   type MockDb,
   type MockHeldOrder,
@@ -359,6 +371,84 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
 
   const todayKey = (business: MockBusiness) => dateKey(now(), business.timezone)
 
+  // --- Branches and the stock kept at each ------------------------------------
+
+  function mainBranchOf(db: MockDb, businessId: string): MockBranch {
+    return db.branches.find((branch) => branch.businessId === businessId && branch.isDefault)!
+  }
+
+  /**
+   * The branch an action happens at: the one given (it must be this
+   * business's, and open unless allowClosed), or the main branch.
+   */
+  function branchForAction(
+    db: MockDb,
+    business: MockBusiness,
+    branchId: string | null | undefined,
+    { allowClosed = false }: { allowClosed?: boolean } = {},
+  ): MockBranch {
+    if (branchId === null || branchId === undefined) return mainBranchOf(db, business.id)
+    const branch = db.branches.find(
+      (candidate) => candidate.id === branchId && candidate.businessId === business.id,
+    )
+    if (!branch) fail('not_found')
+    if (!branch.active && !allowClosed) fail('branch_inactive')
+    return branch
+  }
+
+  /** The branch a member may read stock or reports of: staff only open ones. */
+  function readableBranch(
+    db: MockDb,
+    business: MockBusiness,
+    user: MockUser,
+    branchId: string | null | undefined,
+  ): MockBranch {
+    const branch = branchForAction(db, business, branchId, { allowClosed: true })
+    if (!branch.active && user.role !== 'owner') fail('not_found')
+    return branch
+  }
+
+  type StockKey = { itemId: string } | { supplyId: string }
+
+  function stockRowAt(db: MockDb, branchId: string, key: StockKey): MockBranchStock | undefined {
+    return db.branchStock.find(
+      (row) =>
+        row.branchId === branchId &&
+        ('itemId' in key ? row.itemId === key.itemId : row.supplyId === key.supplyId),
+    )
+  }
+
+  /** Stock at a branch. A missing row is 0. */
+  const quantityAt = (db: MockDb, branchId: string, key: StockKey) =>
+    stockRowAt(db, branchId, key)?.quantity ?? 0
+
+  /** Stock across every branch of the business. */
+  const quantityEverywhere = (db: MockDb, key: StockKey) =>
+    db.branchStock
+      .filter((row) =>
+        'itemId' in key ? row.itemId === key.itemId : row.supplyId === key.supplyId,
+      )
+      .reduce((sum, row) => sum + row.quantity, 0)
+
+  /** An item as it stands at a branch: that branch's quantity and low-stock level. */
+  function itemAt(db: MockDb, item: MockItem, branchId: string) {
+    const row = stockRowAt(db, branchId, { itemId: item.id })
+    return {
+      ...item,
+      quantity: row?.quantity ?? 0,
+      lowStockLevel: row?.lowStockLevel ?? item.lowStockLevel,
+    }
+  }
+
+  function supplyAt(db: MockDb, supply: MockSupply, branchId: string) {
+    const row = stockRowAt(db, branchId, { supplyId: supply.id })
+    return {
+      ...supply,
+      quantity: row?.quantity ?? 0,
+      lowStockLevel: row?.lowStockLevel ?? supply.lowStockLevel,
+    }
+  }
+
   /** The supplies an item uses per unit sold. */
   function usesOf(db: MockDb, itemId: string): SupplyUse[] {
     return db.itemSupplies
@@ -366,22 +456,23 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
       .map((use) => ({ supplyId: use.supplyId, unitsPerSale: use.unitsPerSale }))
   }
 
-  function suppliesOf(db: MockDb, businessId: string): Map<string, MockSupply> {
+  /** The business's supplies with their quantities at a branch. */
+  function suppliesAt(db: MockDb, businessId: string, branchId: string) {
     return new Map(
       db.supplies
         .filter((supply) => supply.businessId === businessId)
-        .map((supply) => [supply.id, supply]),
+        .map((supply) => [supply.id, supplyAt(db, supply, branchId)]),
     )
   }
 
-  function sellableFacts(db: MockDb, item: MockItem): StockFacts {
+  function sellableFacts(db: MockDb, item: MockItem, branchId: string): StockFacts {
     return {
       id: item.id,
       name: item.name,
       price: item.price,
       active: item.active,
       tracksOwnStock: item.tracksOwnStock,
-      quantity: item.quantity,
+      quantity: quantityAt(db, branchId, { itemId: item.id }),
       supplies: usesOf(db, item.id),
     }
   }
@@ -398,9 +489,13 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
     })
   }
 
-  /** An item as the app sees it: what can be sold now (own stock) and what its supplies cover. */
-  function toItem(db: MockDb) {
-    return (item: MockItem): Item => {
+  /**
+   * An item as the app sees it at a branch: what can be sold there now (own
+   * stock) and what its supplies there cover.
+   */
+  function toItem(db: MockDb, branchId: string) {
+    return (record: MockItem): Item => {
+      const item = itemAt(db, record, branchId)
       const uses = usesOf(db, item.id)
       return {
         id: item.id,
@@ -412,38 +507,93 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         quantity: item.quantity,
         supplies: describeUses(db, uses),
         available: availableToSell(item),
-        suppliesCover: suppliesCover(sellableFacts(db, item), suppliesOf(db, item.businessId)),
+        suppliesCover: suppliesCover(
+          sellableFacts(db, item, branchId),
+          suppliesAt(db, item.businessId, branchId),
+        ),
         lowStockLevel: item.lowStockLevel,
         active: item.active,
       }
     }
   }
 
-  function toSupply(db: MockDb) {
-    return (supply: MockSupply): Supply => ({
-      id: supply.id,
-      name: supply.name,
-      unit: supply.unit,
-      quantity: supply.quantity,
-      lowStockLevel: supply.lowStockLevel,
-      active: supply.active,
-      usedBy: db.itemSupplies
-        .filter((use) => use.supplyId === supply.id)
-        .map((use) => ({ use, item: db.items.find((candidate) => candidate.id === use.itemId) }))
-        .filter(({ item }) => item?.active)
-        .map(({ use, item }) => ({
-          itemId: use.itemId,
-          name: item!.name,
-          unitsPerSale: use.unitsPerSale,
-        }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    })
+  function toSupply(db: MockDb, branchId: string) {
+    return (record: MockSupply): Supply => {
+      const supply = supplyAt(db, record, branchId)
+      return {
+        id: supply.id,
+        name: supply.name,
+        unit: supply.unit,
+        quantity: supply.quantity,
+        lowStockLevel: supply.lowStockLevel,
+        active: supply.active,
+        usedBy: db.itemSupplies
+          .filter((use) => use.supplyId === supply.id)
+          .map((use) => ({ use, item: db.items.find((candidate) => candidate.id === use.itemId) }))
+          .filter(({ item }) => item?.active)
+          .map(({ use, item }) => ({
+            itemId: use.itemId,
+            name: item!.name,
+            unitsPerSale: use.unitsPerSale,
+          }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      }
+    }
+  }
+
+  function toBranch(branch: MockBranch): Branch {
+    return {
+      id: branch.id,
+      name: branch.name,
+      code: branch.code,
+      address: branch.address,
+      phone: branch.phone,
+      isDefault: branch.isDefault,
+      active: branch.active,
+    }
+  }
+
+  /** A branch from the owner's form: cleaned, or refused with validation. */
+  function branchFields(input: BranchInput) {
+    const name = cleanText(input.name)
+    const code = normalizeBranchCode(input.code ?? '')
+    if (
+      !input.branchId ||
+      !name ||
+      name.length > BRANCH_LIMITS.nameMax ||
+      !isValidBranchCode(code)
+    ) {
+      fail('validation')
+    }
+    return {
+      name,
+      code,
+      address: optional(input.address, BRANCH_LIMITS.addressMax),
+      phone: optional(input.phone, BRANCH_LIMITS.phoneMax),
+    }
+  }
+
+  /** Two branches of a business never share a name (any case) or a code. */
+  function branchClash(
+    db: MockDb,
+    businessId: string,
+    branchId: string,
+    fields: { name: string; code: string },
+  ): void {
+    const others = db.branches.filter(
+      (branch) => branch.businessId === businessId && branch.id !== branchId,
+    )
+    if (others.some((branch) => branch.name.toLowerCase() === fields.name.toLowerCase())) {
+      fail('branch_name_taken')
+    }
+    if (others.some((branch) => branch.code === fields.code)) fail('branch_code_taken')
   }
 
   function toOrder(order: MockOrder): Order {
     return {
       id: order.id,
       orderNumber: order.orderNumber,
+      branchId: order.branchId,
       status: order.status,
       staffId: order.staffId,
       staffName: order.staffName,
@@ -474,12 +624,13 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         quantity: line.quantity,
         name: item?.name ?? 'Removed item',
         unitPrice: item?.price ?? 0,
-        available: item ? availableToSell(item) : 0,
+        available: item ? availableToSell(itemAt(db, item, held.branchId)) : 0,
         active: item?.active ?? false,
       }
     })
     return {
       id: held.id,
+      branchId: held.branchId,
       staffId: held.staffId,
       staffName: held.staffName,
       customerName: held.customerName,
@@ -506,13 +657,14 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
   type StockTarget = { kind: 'item'; record: MockItem } | { kind: 'supply'; record: MockSupply }
 
   /**
-   * The one way stock changes: the quantity and a ledger entry, together.
-   * The caller writes the data once everything has succeeded.
+   * The one way stock changes: a branch's quantity and a ledger entry,
+   * together. The caller writes the data once everything has succeeded.
    */
   function moveStock(
     db: MockDb,
     business: MockBusiness,
     user: MockUser,
+    branch: MockBranch,
     target: StockTarget,
     type: MovementType,
     delta: number,
@@ -520,12 +672,25 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
   ): void {
     const at = now()
     const record = target.record
-    const before = record.quantity
-    record.quantity = before + delta
-    record.updatedAt = at.toISOString()
+    const key: StockKey = target.kind === 'item' ? { itemId: record.id } : { supplyId: record.id }
+    let row = stockRowAt(db, branch.id, key)
+    if (!row) {
+      row = {
+        branchId: branch.id,
+        businessId: business.id,
+        itemId: target.kind === 'item' ? record.id : null,
+        supplyId: target.kind === 'supply' ? record.id : null,
+        quantity: 0,
+        lowStockLevel: null,
+      }
+      db.branchStock.push(row)
+    }
+    const before = row.quantity
+    row.quantity = before + delta
     db.stockMovements.push({
       id: `move-${crypto.randomUUID()}`,
       businessId: business.id,
+      branchId: branch.id,
       itemId: target.kind === 'item' ? record.id : null,
       supplyId: target.kind === 'supply' ? record.id : null,
       itemName: record.name,
@@ -534,7 +699,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
       type,
       delta,
       quantityBefore: before,
-      quantityAfter: record.quantity,
+      quantityAfter: row.quantity,
       reason: null,
       note: null,
       orderId: null,
@@ -578,6 +743,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
   function toMovement(db: MockDb, move: MockStockMovement): StockMovement {
     return {
       id: move.id,
+      branchId: move.branchId,
       itemId: move.itemId,
       supplyId: move.supplyId,
       itemName: move.itemName,
@@ -617,6 +783,8 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
       logoUrl: business.logoUrl,
       watermark: business.watermark ?? DEFAULT_WATERMARK,
       accessEndsAt: business.accessEndsAt,
+      branchesEnabled: business.branchesEnabled,
+      maxBranches: business.maxBranches,
     }
   }
 
@@ -826,6 +994,20 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
           receiptFooter: null,
           defaultLowStockLevel: 5,
           logoUrl: null,
+          branchesEnabled: false,
+          maxBranches: 1,
+        })
+        // Every business starts with its main branch.
+        db.branches.push({
+          id: `branch-${crypto.randomUUID()}`,
+          businessId,
+          name: 'Main branch',
+          code: 'main',
+          address: null,
+          phone: null,
+          isDefault: true,
+          active: true,
+          createdAt: stamp,
         })
         db.users.push({
           id: ownerId,
@@ -849,15 +1031,110 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
       },
     },
 
-    items: {
+    branches: {
       async list() {
         const db = await begin()
         const { user, business } = requireMember(db, ['owner', 'staff'])
+        return sortBranches(
+          db.branches.filter(
+            (branch) =>
+              branch.businessId === business.id && (branch.active || user.role === 'owner'),
+          ),
+        ).map(toBranch)
+      },
+
+      async create(input) {
+        const db = await begin()
+        const { business } = requireMember(db, ['owner'])
+        const fields = branchFields(input)
+        const sameId = db.branches.find((branch) => branch.id === input.branchId)
+        if (sameId) {
+          // Saved before: a retry or a double tap. An id of another business is refused.
+          if (sameId.businessId !== business.id) fail('conflict')
+          return toBranch(sameId)
+        }
+        const verdict = canOpenBranch(
+          { enabled: business.branchesEnabled, maxBranches: business.maxBranches },
+          db.branches.filter((branch) => branch.businessId === business.id),
+          { adding: true },
+        )
+        if (verdict !== 'ok') fail(verdict)
+        branchClash(db, business.id, input.branchId, fields)
+        const branch: MockBranch = {
+          id: input.branchId,
+          businessId: business.id,
+          ...fields,
+          isDefault: false,
+          active: true,
+          createdAt: now().toISOString(),
+        }
+        db.branches.push(branch)
+        store.write(db)
+        return toBranch(branch)
+      },
+
+      async update(input) {
+        const db = await begin()
+        const { business } = requireMember(db, ['owner'])
+        const fields = branchFields(input)
+        const branch = db.branches.find(
+          (candidate) => candidate.id === input.branchId && candidate.businessId === business.id,
+        )
+        if (!branch) fail('not_found')
+        branchClash(db, business.id, branch.id, fields)
+        Object.assign(branch, fields)
+        store.write(db)
+        return toBranch(branch)
+      },
+
+      async setActive({ branchId, active }) {
+        const db = await begin()
+        const { business } = requireMember(db, ['owner'])
+        if (typeof active !== 'boolean') fail('validation')
+        const branch = db.branches.find(
+          (candidate) => candidate.id === branchId && candidate.businessId === business.id,
+        )
+        if (!branch) fail('not_found')
+        if (branch.active === active) return toBranch(branch)
+        if (!active && branch.isDefault) fail('branch_is_default')
+        if (active) {
+          const verdict = canOpenBranch(
+            { enabled: business.branchesEnabled, maxBranches: business.maxBranches },
+            db.branches.filter((candidate) => candidate.businessId === business.id),
+            { adding: false },
+          )
+          if (verdict !== 'ok') fail(verdict)
+        }
+        branch.active = active
+        store.write(db)
+        return toBranch(branch)
+      },
+
+      async setDefault(branchId) {
+        const db = await begin()
+        const { business } = requireMember(db, ['owner'])
+        const branch = db.branches.find(
+          (candidate) => candidate.id === branchId && candidate.businessId === business.id,
+        )
+        if (!branch) fail('not_found')
+        if (!branch.active) fail('branch_inactive')
+        if (branch.isDefault) return
+        mainBranchOf(db, business.id).isDefault = false
+        branch.isDefault = true
+        store.write(db)
+      },
+    },
+
+    items: {
+      async list(branchId) {
+        const db = await begin()
+        const { user, business } = requireMember(db, ['owner', 'staff'])
+        const branch = readableBranch(db, business, user, branchId)
         return db.items
           .filter(
             (item) => item.businessId === business.id && (item.active || user.role === 'owner'),
           )
-          .map(toItem(db))
+          .map(toItem(db, branch.id))
           .sort((a, b) => a.name.localeCompare(b.name))
       },
 
@@ -916,6 +1193,12 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         if (clash) fail('item_name_taken')
 
         const at = now().toISOString()
+        // A new item's opening count goes to the branch chosen (the main one by default).
+        const openingBranch = sameId
+          ? (db.branches.find(
+              (branch) => branch.id === input.openingBranchId && branch.businessId === business.id,
+            ) ?? mainBranchOf(db, business.id))
+          : branchForAction(db, business, input.openingBranchId)
         let item = sameId
         if (item) {
           // A change to how stock is counted applies to new sales only, and is recorded.
@@ -958,7 +1241,6 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
             unit,
             price: input.price,
             tracksOwnStock: input.tracksOwnStock,
-            quantity: 0,
             lowStockLevel: input.lowStockLevel ?? business.defaultLowStockLevel,
             active: true,
             createdAt: at,
@@ -971,6 +1253,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
               db,
               business,
               user,
+              openingBranch,
               { kind: 'item', record: item },
               'opening',
               input.openingQuantity,
@@ -993,7 +1276,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
           db.itemCosts.push({ itemId, businessId: business.id, costPrice: input.costPrice })
         }
         store.write(db)
-        return toItem(db)(item)
+        return toItem(db, openingBranch.id)(item)
       },
 
       async archive(itemId) {
@@ -1043,15 +1326,16 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
     },
 
     supplies: {
-      async list() {
+      async list(branchId) {
         const db = await begin()
         const { user, business } = requireMember(db, ['owner', 'staff'])
+        const branch = readableBranch(db, business, user, branchId)
         return db.supplies
           .filter(
             (supply) =>
               supply.businessId === business.id && (supply.active || user.role === 'owner'),
           )
-          .map(toSupply(db))
+          .map(toSupply(db, branch.id))
           .sort((a, b) => a.name.localeCompare(b.name))
       },
 
@@ -1092,6 +1376,11 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         if (clash) fail('supply_name_taken')
 
         const at = now().toISOString()
+        const openingBranch = sameId
+          ? (db.branches.find(
+              (branch) => branch.id === input.openingBranchId && branch.businessId === business.id,
+            ) ?? mainBranchOf(db, business.id))
+          : branchForAction(db, business, input.openingBranchId)
         let supply = sameId
         if (supply) {
           Object.assign(supply, {
@@ -1106,7 +1395,6 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
             businessId: business.id,
             name,
             unit,
-            quantity: 0,
             lowStockLevel: input.lowStockLevel ?? business.defaultLowStockLevel,
             active: true,
             createdAt: at,
@@ -1118,6 +1406,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
               db,
               business,
               user,
+              openingBranch,
               { kind: 'supply', record: supply },
               'opening',
               input.openingQuantity,
@@ -1130,7 +1419,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
           db.supplyCosts.push({ supplyId, businessId: business.id, costPrice: input.costPrice })
         }
         store.write(db)
-        return toSupply(db)(supply)
+        return toSupply(db, openingBranch.id)(supply)
       },
 
       async archive(supplyId) {
@@ -1177,6 +1466,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         )
         if (existing) return { restockId: existing.id }
 
+        const branch = branchForAction(db, business, input.branchId)
         const today = todayKey(business)
         const supplier = optional(input.supplier, STOCK_LIMITS.supplierMax)
         const note = optional(input.note, STOCK_LIMITS.noteMax)
@@ -1200,6 +1490,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         db.restocks.push({
           id: restockId,
           businessId: business.id,
+          branchId: branch.id,
           clientId: input.clientId,
           supplier,
           note,
@@ -1209,7 +1500,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
           createdAt: now().toISOString(),
         })
         input.lines.forEach((line, index) => {
-          moveStock(db, business, user, targets[index]!, 'restock', line.quantity, {
+          moveStock(db, business, user, branch, targets[index]!, 'restock', line.quantity, {
             restockId,
             supplier,
             unitCost: line.unitCost,
@@ -1232,18 +1523,27 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         ) {
           fail('validation')
         }
+        const branch = branchForAction(db, business, input.branchId)
         const target = stockTarget(db, business, input, { allowArchived: true })
-        const current = target.record.quantity
+        const key: StockKey =
+          target.kind === 'item' ? { itemId: target.record.id } : { supplyId: target.record.id }
+        const current = quantityAt(db, branch.id, key)
         // The count was made against a different number: someone sold or restocked meanwhile.
         if (current !== input.expectedQuantity) fail('conflict', { quantity: current })
         if (input.countedQuantity === current) fail('validation')
 
-        moveStock(db, business, user, target, 'adjustment', input.countedQuantity - current, {
-          reason: input.reason,
-          note,
-        })
+        moveStock(
+          db,
+          business,
+          user,
+          branch,
+          target,
+          'adjustment',
+          input.countedQuantity - current,
+          { reason: input.reason, note },
+        )
         store.write(db)
-        return { quantity: target.record.quantity }
+        return { quantity: quantityAt(db, branch.id, key) }
       },
 
       async movements(filter) {
@@ -1253,6 +1553,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
           .filter(
             (move) =>
               move.businessId === business.id &&
+              (!filter.branchId || move.branchId === filter.branchId) &&
               (!filter.itemId || move.itemId === filter.itemId) &&
               (!filter.supplyId || move.supplyId === filter.supplyId) &&
               (!filter.type || move.type === filter.type) &&
@@ -1267,40 +1568,72 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
     },
 
     reports: {
-      async dashboard() {
+      async dashboard(branchId) {
         const db = await begin()
-        const { business } = requireMember(db, ['owner'])
+        const { user, business } = requireMember(db, ['owner'])
         const today = todayKey(business)
-        const orders = db.orders.filter((order) => order.businessId === business.id)
+        // One branch, or every branch together; low stock is a branch's (the main one for all).
+        const branch = branchId ? readableBranch(db, business, user, branchId) : null
+        const stockBranch = branch ?? mainBranchOf(db, business.id)
+        const orders = db.orders.filter(
+          (order) => order.businessId === business.id && (!branch || order.branchId === branch.id),
+        )
+        const items = db.items.filter((item) => item.businessId === business.id)
+        const supplies = db.supplies.filter((supply) => supply.businessId === business.id)
+        const lowIds = new Set(
+          lowStockItems(items.map((item) => itemAt(db, item, stockBranch.id))).map(
+            (item) => item.id,
+          ),
+        )
+        const lowSupplyIds = new Set(
+          lowSupplies(supplies.map((supply) => supplyAt(db, supply, stockBranch.id))).map(
+            (supply) => supply.id,
+          ),
+        )
+        const byQuantity = (a: { quantity: number; name: string }, b: typeof a) =>
+          a.quantity - b.quantity || a.name.localeCompare(b.name)
         return {
           today: summarizeDay(orders, today),
           yesterday: summarizeDay(orders, addDays(today, -1)),
           topItemsToday: itemSales(orders, (order) => order.dateKey === today).slice(0, 5),
-          lowStock: lowStockItems(db.items.filter((item) => item.businessId === business.id)).map(
-            toItem(db),
-          ),
-          lowSupplies: lowSupplies(
-            db.supplies.filter((supply) => supply.businessId === business.id),
-          ).map(toSupply(db)),
+          lowStock: items
+            .filter((item) => lowIds.has(item.id))
+            .map(toItem(db, stockBranch.id))
+            .sort(byQuantity),
+          lowSupplies: supplies
+            .filter((supply) => lowSupplyIds.has(supply.id))
+            .map(toSupply(db, stockBranch.id))
+            .sort(byQuantity),
         }
       },
 
-      async summary(range) {
+      async summary(range, branchId) {
         const db = await begin()
-        const { business } = requireMember(db, ['owner'])
+        const { user, business } = requireMember(db, ['owner'])
         if (!isValidRange(range)) fail('validation')
+        const branch = branchId ? readableBranch(db, business, user, branchId) : null
         const costs = Object.fromEntries(
           db.itemCosts
             .filter((cost) => cost.businessId === business.id)
             .map((cost) => [cost.itemId, cost.costPrice]),
         )
+        // Stock now: at the branch, or across every branch.
+        const stockOf = (key: StockKey) =>
+          branch ? quantityAt(db, branch.id, key) : quantityEverywhere(db, key)
         return buildSalesReport(
-          db.orders.filter((order) => order.businessId === business.id),
+          db.orders.filter(
+            (order) =>
+              order.businessId === business.id && (!branch || order.branchId === branch.id),
+          ),
           range,
-          db.items.filter((item) => item.businessId === business.id),
+          db.items
+            .filter((item) => item.businessId === business.id)
+            .map((item) => ({ ...item, quantity: stockOf({ itemId: item.id }) })),
           costs,
           {
-            supplies: db.supplies.filter((supply) => supply.businessId === business.id),
+            supplies: db.supplies
+              .filter((supply) => supply.businessId === business.id)
+              .map((supply) => ({ ...supply, quantity: stockOf({ supplyId: supply.id }) })),
             costs: Object.fromEntries(
               db.supplyCosts
                 .filter((cost) => cost.businessId === business.id)
@@ -1314,12 +1647,18 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         )
       },
 
-      async exportOrders(range) {
+      async exportOrders(range, branchId) {
         const db = await begin()
-        const { business } = requireMember(db, ['owner'])
+        const { user, business } = requireMember(db, ['owner'])
         if (!isValidRange(range)) fail('validation')
+        const branch = branchId ? readableBranch(db, business, user, branchId) : null
         const matching = db.orders
-          .filter((order) => order.businessId === business.id && inRange(order.dateKey, range))
+          .filter(
+            (order) =>
+              order.businessId === business.id &&
+              (!branch || order.branchId === branch.id) &&
+              inRange(order.dateKey, range),
+          )
           .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
         return {
           orders: matching.slice(0, EXPORT_MAX_ORDERS).map(toOrder),
@@ -1396,16 +1735,17 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         const customerPhone = optional(input.customerPhone, ORDER_LIMITS.customerPhoneMax)
         const paymentReference = optional(input.paymentReference, ORDER_LIMITS.paymentReferenceMax)
         const note = optional(input.note, ORDER_LIMITS.noteMax)
+        const branch = branchForAction(db, business, input.branchId)
 
         // Names and prices come from the item list now, never from the cart.
         const records = new Map(
           db.items.filter((item) => item.businessId === business.id).map((item) => [item.id, item]),
         )
         const itemsById = new Map(
-          [...records.values()].map((item) => [item.id, sellableFacts(db, item)]),
+          [...records.values()].map((item) => [item.id, sellableFacts(db, item, branch.id)]),
         )
-        const supplies = suppliesOf(db, business.id)
-        // Own stock can refuse; shared supplies give what is counted and stop at 0.
+        const supplies = suppliesAt(db, business.id, branch.id)
+        // This branch's own stock can refuse; its shared supplies give what is counted and stop at 0.
         const check = checkOrder(lines, itemsById, supplies)
         if (!check.ok) {
           if (check.reason === 'item_unavailable') fail('item_unavailable', { names: check.names })
@@ -1419,6 +1759,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         const order: MockOrder = {
           id: `order-${crypto.randomUUID()}`,
           businessId: business.id,
+          branchId: branch.id,
           orderNumber: business.orderCounter,
           clientOrderId: input.clientOrderId,
           staffId: user.id,
@@ -1446,19 +1787,27 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         for (const line of check.lines) {
           const item = records.get(line.itemId)!
           if (!item.tracksOwnStock) continue
-          moveStock(db, business, user, { kind: 'item', record: item }, 'sale', -line.quantity, {
-            orderId: order.id,
-          })
+          moveStock(
+            db,
+            business,
+            user,
+            branch,
+            { kind: 'item', record: item },
+            'sale',
+            -line.quantity,
+            { orderId: order.id },
+          )
         }
         // Every supply deduction is its own ledger entry, linked to the order and the item.
         // A supply that has run out gives nothing, so it has no entry.
         for (const deduction of check.supplyDeductions) {
-          const supply = supplies.get(deduction.supplyId)!
+          const supply = db.supplies.find((candidate) => candidate.id === deduction.supplyId)!
           const item = records.get(deduction.itemId)!
           moveStock(
             db,
             business,
             user,
+            branch,
             { kind: 'supply', record: supply },
             'sale',
             -deduction.quantity,
@@ -1513,6 +1862,16 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         const paymentReference = optional(input.paymentReference, ORDER_LIMITS.paymentReferenceMax)
         const note = optional(input.note, ORDER_LIMITS.noteMax)
 
+        // The branch must be this business's; it may have closed since: the sale happened there.
+        const branch =
+          input.branchId === null || input.branchId === undefined
+            ? mainBranchOf(db, business.id)
+            : db.branches.find(
+                (candidate) =>
+                  candidate.id === input.branchId && candidate.businessId === business.id,
+              )
+        if (!branch) fail('validation')
+
         // Every item must be this business's, on sale or not: the sale happened.
         const records = new Map(
           db.items.filter((item) => item.businessId === business.id).map((item) => [item.id, item]),
@@ -1538,6 +1897,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         const order: MockOrder = {
           id: `order-${crypto.randomUUID()}`,
           businessId: business.id,
+          branchId: branch.id,
           orderNumber: business.orderCounter,
           clientOrderId: input.clientOrderId,
           staffId: user.id,
@@ -1567,10 +1927,11 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         for (const line of lines) {
           const item = records.get(line.itemId)!
           if (!item.tracksOwnStock) continue
-          const taken = Math.min(line.quantity, Math.max(0, item.quantity))
+          const have = quantityAt(db, branch.id, { itemId: item.id })
+          const taken = Math.min(line.quantity, Math.max(0, have))
           if (taken < line.quantity) flags.add('stock_short')
           if (taken > 0) {
-            moveStock(db, business, user, { kind: 'item', record: item }, 'sale', -taken, {
+            moveStock(db, business, user, branch, { kind: 'item', record: item }, 'sale', -taken, {
               orderId: order.id,
               dateKey: day,
             })
@@ -1578,16 +1939,20 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         }
         // Shared supplies, as for any sale: what is counted, stopping at 0.
         const itemsById = new Map(
-          [...records.values()].map((item) => [item.id, sellableFacts(db, item)]),
+          [...records.values()].map((item) => [item.id, sellableFacts(db, item, branch.id)]),
         )
-        const supplies = suppliesOf(db, business.id)
+        const supplies = suppliesAt(db, business.id, branch.id)
         for (const deduction of supplyDeductions(lines, itemsById, supplies)) {
           const item = records.get(deduction.itemId)!
           moveStock(
             db,
             business,
             user,
-            { kind: 'supply', record: supplies.get(deduction.supplyId)! },
+            branch,
+            {
+              kind: 'supply',
+              record: db.supplies.find((candidate) => candidate.id === deduction.supplyId)!,
+            },
             'sale',
             -deduction.quantity,
             { orderId: order.id, sourceItemId: item.id, sourceItemName: item.name, dateKey: day },
@@ -1646,6 +2011,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
               order.businessId === business.id &&
               order.dateKey >= filter.from &&
               order.dateKey <= filter.to &&
+              (!filter.branchId || order.branchId === filter.branchId) &&
               (!filter.staffId || order.staffId === filter.staffId) &&
               (!filter.status || order.status === filter.status) &&
               (!filter.paymentMethod || order.paymentMethod === filter.paymentMethod) &&
@@ -1682,8 +2048,10 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
                 const supply = db.supplies.find((candidate) => candidate.id === sale.supplyId)
                 return supply ? { kind: 'supply' as const, record: supply } : null
               })()
-          if (!target) continue
-          moveStock(db, business, user, target, 'void', -sale.delta, {
+          const branch = db.branches.find((candidate) => candidate.id === sale.branchId)
+          if (!target || !branch) continue
+          // Back to the branch it was taken from.
+          moveStock(db, business, user, branch, target, 'void', -sale.delta, {
             orderId: order.id,
             sourceItemId: sale.sourceItemId,
             sourceItemName: sale.sourceItemName,
@@ -1742,11 +2110,14 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
           )
         }
         if (held) {
+          // An edited hold keeps its branch.
           Object.assign(held, { lines, customerName, customerPhone, note, updatedAt: at })
         } else {
+          const branch = branchForAction(db, business, input.branchId)
           held = {
             id: `held-${crypto.randomUUID()}`,
             businessId: business.id,
+            branchId: branch.id,
             staffId: user.id,
             staffName: user.displayName,
             customerName,
@@ -1878,6 +2249,11 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
           phone: business.phone,
           timezone: business.timezone,
           currencyCode: business.currencyCode,
+          branchesEnabled: business.branchesEnabled,
+          maxBranches: business.maxBranches,
+          openBranchCount: db.branches.filter(
+            (branch) => branch.businessId === business.id && branch.active,
+          ).length,
         }
         return detail
       },
@@ -1945,6 +2321,18 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
           ownerEmail: owner.email,
           simulated: true,
         }
+      },
+
+      async setBranchLimits({ businessId, enabled, maxBranches }) {
+        const db = await begin()
+        requireDeveloper(db)
+        if (typeof enabled !== 'boolean' || !isValidMaxBranches(maxBranches)) fail('validation')
+        const business = businessOf(db, businessId)
+        if (!business) fail('not_found')
+        // Lowering the limit closes nothing; it stops new branches opening.
+        business.branchesEnabled = enabled
+        business.maxBranches = maxBranches
+        store.write(db)
       },
 
       async listActivationCodes() {

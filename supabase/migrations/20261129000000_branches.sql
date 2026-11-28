@@ -1512,7 +1512,8 @@ begin
 
   select jsonb_build_object(
     'id', o.id, 'order_number', o.order_number, 'created_at', o.created_at,
-    'date_key', o.date_key, 'total', o.total, 'offline_flags', to_jsonb(o.offline_flags)
+    'date_key', o.date_key, 'total', o.total, 'offline_flags', to_jsonb(o.offline_flags),
+    'branch_id', o.branch_id
   ) into v_result
   from public.orders o
   where o.business_id = v_business_id and o.client_order_id = p_client_order_id;
@@ -1709,7 +1710,8 @@ begin
 
   return jsonb_build_object(
     'id', v_order_id, 'order_number', v_order_number, 'created_at', v_sold_at,
-    'date_key', v_date, 'total', v_total, 'offline_flags', to_jsonb(v_flags)
+    'date_key', v_date, 'total', v_total, 'offline_flags', to_jsonb(v_flags),
+    'branch_id', v_branch_id
   );
 exception
   when unique_violation then
@@ -1718,7 +1720,8 @@ exception
       return (
         select jsonb_build_object(
           'id', o.id, 'order_number', o.order_number, 'created_at', o.created_at,
-          'date_key', o.date_key, 'total', o.total, 'offline_flags', to_jsonb(o.offline_flags)
+          'date_key', o.date_key, 'total', o.total, 'offline_flags', to_jsonb(o.offline_flags),
+    'branch_id', o.branch_id
         )
         from public.orders o
         where o.business_id = v_business_id and o.client_order_id = p_client_order_id
@@ -2395,6 +2398,61 @@ begin
     jsonb_build_object('branches_enabled', v_business.branches_enabled, 'max_branches', v_business.max_branches),
     jsonb_build_object('branches_enabled', p_enabled, 'max_branches', p_max_branches)
   );
+end;
+$$;
+
+-- The developer's view of one business: now with its branches, and its real
+-- order counts (all orders, and today's in the business's own day).
+create or replace function public.admin_get_business(p_business_id uuid) returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_result jsonb;
+begin
+  perform private.require_super_admin((select auth.uid()));
+
+  select jsonb_build_object(
+    'id', b.id,
+    'name', b.name,
+    'business_code', b.business_code,
+    'status', b.status,
+    'access_ends_at', b.subscription_ends_at,
+    'access_filter', private.access_filter(b.subscription_ends_at),
+    'created_at', b.created_at,
+    'owner_name', (select p.display_name from public.profiles p where p.id = b.owner_id),
+    'owner_email', (select u.email::text from auth.users u where u.id = b.owner_id),
+    'staff_count',
+      (select count(*) from public.profiles p where p.business_id = b.id and p.role = 'staff'),
+    'active_staff_count',
+      (select count(*) from public.profiles p
+       where p.business_id = b.id and p.role = 'staff' and p.active),
+    'last_activity_at',
+      (select max(p.last_login_at) from public.profiles p where p.business_id = b.id),
+    'suspended_at', b.suspended_at,
+    'suspended_reason', b.suspended_reason,
+    'phone', b.phone,
+    'timezone', b.timezone,
+    'currency_code', b.currency_code,
+    'order_count', (select count(*) from public.orders o where o.business_id = b.id),
+    'order_count_today',
+      (select count(*) from public.orders o
+       where o.business_id = b.id and o.date_key = private.business_today(b.id)),
+    'branches_enabled', b.branches_enabled,
+    'max_branches', b.max_branches,
+    'open_branch_count',
+      (select count(*) from public.branches x where x.business_id = b.id and x.active)
+  )
+  into v_result
+  from public.businesses b
+  where b.id = p_business_id;
+
+  if v_result is null then
+    perform private.fail('not_found');
+  end if;
+  return v_result;
 end;
 $$;
 

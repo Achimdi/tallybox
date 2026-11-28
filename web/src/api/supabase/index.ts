@@ -3,6 +3,7 @@ import { env, looksLikeSecretKey } from '@/lib/env'
 import { AppError } from '@/lib/errors'
 import type { TallyboxApi } from '../types'
 import { createAccountsApi } from './accounts'
+import { createBranchesApi } from './branches'
 import { createTallyboxClient, type SupabaseApiOptions } from './client'
 import { createOrdersApi } from './orders'
 import { createReportsApi } from './reports'
@@ -11,8 +12,9 @@ import { createStockApi } from './stock'
 /**
  * The Supabase implementation of TallyboxApi, in parts that each pass the same
  * contract tests as the demo: sign-in, registration, staff accounts and the
- * developer portal (accounts); items, supplies and stock (stock); orders, held
- * orders and settings (orders); the dashboard and reports (reports). Without settings every call answers "not set up yet".
+ * developer portal (accounts); branches (branches); items, supplies and stock
+ * (stock); orders, held orders and settings (orders); the dashboard and
+ * reports (reports). Without settings every call answers "not set up yet".
  */
 
 const notYet = (): Promise<never> => Promise.reject(new AppError('config_missing'))
@@ -39,6 +41,7 @@ export function createSupabaseApi(
 
   const client = createTallyboxClient(options)
   const { auth, registration, staff, admin } = createAccountsApi(client, options)
+  const branches = createBranchesApi(client, options)
   const { items, supplies, stock } = createStockApi(client, options)
   const { orders, held, business } = createOrdersApi(client, options, { items, supplies })
   const reports = createReportsApi(client, options, { items, supplies })
@@ -49,6 +52,7 @@ export function createSupabaseApi(
     auth,
     registration,
     staff,
+    branches,
     items,
     orders,
     held,
@@ -76,6 +80,13 @@ function notConfigured(): TallyboxApi {
     },
     registration: { isBusinessCodeAvailable: notYet, registerBusiness: notYet },
     staff: { list: notYet, create: notYet, resetPassword: notYet, setActive: notYet },
+    branches: {
+      list: notYet,
+      create: notYet,
+      update: notYet,
+      setActive: notYet,
+      setDefault: notYet,
+    },
     items: {
       list: notYet,
       costs: notYet,
@@ -104,6 +115,7 @@ function notConfigured(): TallyboxApi {
       setBusinessStatus: notYet,
       extendAccess: notYet,
       createOwnerResetLink: notYet,
+      setBranchLimits: notYet,
       listActivationCodes: notYet,
       generateActivationCode: notYet,
       revokeActivationCode: notYet,

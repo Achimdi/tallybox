@@ -23,14 +23,16 @@ import {
   type SupabaseApiOptions,
   type TallyboxClient,
 } from './client'
+import { branchFor } from './branches'
 
 /**
  * Items, shared supplies and stock on Supabase.
  *
  * Reads go straight to the tables, where Row Level Security decides what each
  * person may see. Every change goes through a database function, one
- * transaction each. "How many can be sold" is worked out with the same pure
- * rule as the demo (domain/supplies.ts).
+ * transaction each. Quantities are a branch's (branch_item_stock and
+ * branch_supply_stock; a missing row is 0). "How many can be sold" is worked
+ * out with the same pure rule as the demo (domain/supplies.ts).
  */
 
 const itemRow = z.object({
@@ -40,7 +42,6 @@ const itemRow = z.object({
   unit: z.string().nullable(),
   price: z.coerce.number(),
   tracks_own_stock: z.boolean(),
-  quantity: z.number(),
   low_stock_level: z.number(),
   active: z.boolean(),
 })
@@ -49,10 +50,20 @@ const supplyRow = z.object({
   id: z.string(),
   name: z.string(),
   unit: z.string().nullable(),
-  quantity: z.number(),
   low_stock_level: z.number(),
   active: z.boolean(),
 })
+
+const stockRow = z.object({
+  id: z.string(),
+  quantity: z.number(),
+  low_stock_level: z.number().nullable(),
+})
+
+/** A catalogue row with its quantity and low-stock level at the branch. */
+type AtBranch<Row> = Row & { quantity: number; low_stock_level: number }
+
+const supplyName = z.object({ id: z.string(), name: z.string(), unit: z.string().nullable() })
 
 const useRow = z.object({ item_id: z.string(), supply_id: z.string(), units_per_sale: z.number() })
 
@@ -63,6 +74,7 @@ const modeSchema = z.object({
 
 const movementRow = z.object({
   id: z.string(),
+  branch_id: z.string(),
   item_id: z.string().nullable(),
   supply_id: z.string().nullable(),
   item_name: z.string(),
@@ -100,34 +112,66 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
     schema: Schema,
   ) => readQuery(options, query, schema)
 
-  /** Everything needed to describe items and supplies, read in parallel. */
-  async function snapshot() {
+  /** Everything needed to describe items and supplies at a branch, read in parallel. */
+  async function snapshot(branchId?: string | null) {
     await requireRole(['owner', 'staff'])
-    const [items, supplies, uses] = await Promise.all([
+    const branch = await branchFor(client, options, branchId)
+    const [itemRows, supplyRows, uses, itemStock, supplyStock] = await Promise.all([
       read(
         client
           .from('items')
-          .select(
-            'id, name, category, unit, price, tracks_own_stock, quantity, low_stock_level, active',
-          ),
+          .select('id, name, category, unit, price, tracks_own_stock, low_stock_level, active'),
         z.array(itemRow),
       ),
       read(
-        client.from('supplies').select('id, name, unit, quantity, low_stock_level, active'),
+        client.from('supplies').select('id, name, unit, low_stock_level, active'),
         z.array(supplyRow),
       ),
       read(
         client.from('item_supplies').select('item_id, supply_id, units_per_sale'),
         z.array(useRow),
       ),
+      read(
+        client
+          .from('branch_item_stock')
+          .select('id:item_id, quantity, low_stock_level')
+          .eq('branch_id', branch.id),
+        z.array(stockRow),
+      ),
+      read(
+        client
+          .from('branch_supply_stock')
+          .select('id:supply_id, quantity, low_stock_level')
+          .eq('branch_id', branch.id),
+        z.array(stockRow),
+      ),
     ])
-    return { items, supplies, uses }
+    const at = <Row extends { id: string; low_stock_level: number }>(
+      rows: readonly Row[],
+      stock: readonly z.infer<typeof stockRow>[],
+    ): AtBranch<Row>[] => {
+      const byId = new Map(stock.map((entry) => [entry.id, entry]))
+      return rows.map((row) => {
+        const here = byId.get(row.id)
+        return {
+          ...row,
+          quantity: here?.quantity ?? 0,
+          low_stock_level: here?.low_stock_level ?? row.low_stock_level,
+        }
+      })
+    }
+    return {
+      branchId: branch.id,
+      items: at(itemRows, itemStock),
+      supplies: at(supplyRows, supplyStock),
+      uses,
+    }
   }
 
   type Snapshot = Awaited<ReturnType<typeof snapshot>>
 
   function describeUses(
-    snap: Pick<Snapshot, 'supplies'>,
+    snap: { supplies: readonly z.infer<typeof supplyName>[] },
     uses: readonly { supply_id: string; units_per_sale: number }[],
   ): ItemSupplyUse[] {
     return uses.map((use) => {
@@ -141,7 +185,7 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
     })
   }
 
-  function toItem(snap: Snapshot, row: z.infer<typeof itemRow>): Item {
+  function toItem(snap: Snapshot, row: AtBranch<z.infer<typeof itemRow>>): Item {
     const uses = snap.uses.filter((use) => use.item_id === row.id)
     const supplyUses: SupplyUse[] = uses.map((use) => ({
       supplyId: use.supply_id,
@@ -164,7 +208,7 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
     }
   }
 
-  function toSupply(snap: Snapshot, row: z.infer<typeof supplyRow>): Supply {
+  function toSupply(snap: Snapshot, row: AtBranch<z.infer<typeof supplyRow>>): Supply {
     return {
       id: row.id,
       name: row.name,
@@ -185,23 +229,23 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
     }
   }
 
-  async function oneItem(itemId: string): Promise<Item> {
-    const snap = await snapshot()
+  async function oneItem(itemId: string, branchId?: string | null): Promise<Item> {
+    const snap = await snapshot(branchId)
     const row = snap.items.find((candidate) => candidate.id === itemId)
     if (!row) throw new AppError('not_found')
     return toItem(snap, row)
   }
 
-  async function oneSupply(supplyId: string): Promise<Supply> {
-    const snap = await snapshot()
+  async function oneSupply(supplyId: string, branchId?: string | null): Promise<Supply> {
+    const snap = await snapshot(branchId)
     const row = snap.supplies.find((candidate) => candidate.id === supplyId)
     if (!row) throw new AppError('not_found')
     return toSupply(snap, row)
   }
 
   const items: ItemsApi = {
-    async list() {
-      const snap = await snapshot()
+    async list(branchId) {
+      const snap = await snapshot(branchId)
       return snap.items.map((row) => toItem(snap, row)).sort(byName)
     },
 
@@ -231,10 +275,11 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
             supply_id: use.supplyId,
             units_per_sale: use.unitsPerSale,
           })),
+          ...(input.openingBranchId ? { p_branch_id: input.openingBranchId } : {}),
         },
         z.string(),
       )
-      return oneItem(input.itemId)
+      return oneItem(input.itemId, input.openingBranchId)
     },
 
     async archive(itemId) {
@@ -264,10 +309,7 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
             }),
           ),
         ),
-        read(
-          client.from('supplies').select('id, name, unit, quantity, low_stock_level, active'),
-          z.array(supplyRow),
-        ),
+        read(client.from('supplies').select('id, name, unit'), z.array(supplyName)),
       ])
       return rows.map((row): StockModeChange => ({
         id: row.id,
@@ -286,8 +328,8 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
   }
 
   const supplies: SuppliesApi = {
-    async list() {
-      const snap = await snapshot()
+    async list(branchId) {
+      const snap = await snapshot(branchId)
       return snap.supplies.map((row) => toSupply(snap, row)).sort(byName)
     },
 
@@ -310,10 +352,11 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
           p_cost_price: input.costPrice as number,
           p_low_stock_level: input.lowStockLevel as number,
           p_opening_quantity: input.openingQuantity,
+          ...(input.openingBranchId ? { p_branch_id: input.openingBranchId } : {}),
         },
         z.string(),
       )
-      return oneSupply(input.supplyId)
+      return oneSupply(input.supplyId, input.openingBranchId)
     },
 
     async archive(supplyId) {
@@ -325,15 +368,31 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
     },
   }
 
-  /** The quantity right now, for an item or a supply (to explain a stale count). */
-  async function currentQuantity(target: { itemId?: string; supplyId?: string }) {
-    const table = target.itemId ? 'items' : 'supplies'
-    const id = target.itemId ?? target.supplyId ?? ''
-    const rows = await read(
-      client.from(table).select('quantity').eq('id', id),
-      z.array(z.object({ quantity: z.number() })),
-    )
-    return rows[0]?.quantity
+  /** The quantity right now at a branch, for an item or a supply (to explain a stale count). */
+  async function currentQuantity(target: {
+    itemId?: string
+    supplyId?: string
+    branchId?: string | null
+  }) {
+    const branch = await branchFor(client, options, target.branchId)
+    const rows = target.itemId
+      ? await read(
+          client
+            .from('branch_item_stock')
+            .select('quantity')
+            .eq('branch_id', branch.id)
+            .eq('item_id', target.itemId),
+          z.array(z.object({ quantity: z.number() })),
+        )
+      : await read(
+          client
+            .from('branch_supply_stock')
+            .select('quantity')
+            .eq('branch_id', branch.id)
+            .eq('supply_id', target.supplyId ?? ''),
+          z.array(z.object({ quantity: z.number() })),
+        )
+    return rows[0]?.quantity ?? 0
   }
 
   const stock: StockApi = {
@@ -351,6 +410,7 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
             quantity: line.quantity,
             unit_cost: line.unitCost,
           })),
+          ...(input.branchId ? { p_branch_id: input.branchId } : {}),
         },
         z.string(),
       )
@@ -369,6 +429,7 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
             p_expected_quantity: input.expectedQuantity,
             p_reason: input.reason,
             p_note: input.note,
+            ...(input.branchId ? { p_branch_id: input.branchId } : {}),
           },
           z.number(),
         )
@@ -389,9 +450,10 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
       let query = client
         .from('stock_movements')
         .select(
-          'id, item_id, supply_id, item_name, source_item_id, source_item_name, type, delta, quantity_before, quantity_after, reason, note, order_id, restock_id, supplier, unit_cost, created_by, created_by_name, date_key, created_at, order:orders!stock_movements_order_fk(order_number)',
+          'id, branch_id, item_id, supply_id, item_name, source_item_id, source_item_name, type, delta, quantity_before, quantity_after, reason, note, order_id, restock_id, supplier, unit_cost, created_by, created_by_name, date_key, created_at, order:orders!stock_movements_order_fk(order_number)',
           { count: 'exact' },
         )
+      if (filter.branchId) query = query.eq('branch_id', filter.branchId)
       if (filter.itemId) query = query.eq('item_id', filter.itemId)
       if (filter.supplyId) query = query.eq('supply_id', filter.supplyId)
       if (filter.type) query = query.eq('type', filter.type)
@@ -412,6 +474,7 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
         total: count ?? rows.length,
         rows: rows.map((row): StockMovement => ({
           id: row.id,
+          branchId: row.branch_id,
           itemId: row.item_id,
           supplyId: row.supply_id,
           itemName: row.item_name,

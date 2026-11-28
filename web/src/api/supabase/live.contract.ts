@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_STAFF_EMAIL_DOMAIN } from '@/domain/rules'
 import { AppError } from '@/lib/errors'
 import { describeAccountsContract } from '../contract/accounts.contract'
+import { describeBranchesContract } from '../contract/branches.contract'
 import {
   describeOrdersContract,
   type ShopFeature,
@@ -169,6 +170,12 @@ if (ready) {
   describeOrdersContract('supabase', sharedShop({ stocked: true }))
   describeOwnerContract('supabase', ownerShop, BUILT)
   describeSuppliesContract('supabase', ownerShop, BUILT)
+  // Branches get a shop of their own: their limits change as the tests run.
+  const branchShop = sharedShop()
+  describeBranchesContract('supabase', async () => ({
+    ...(await branchShop()),
+    developer: { portal: 'owner', ...developer },
+  }))
 
   // Settings on the Supabase project itself, beyond what the app's own calls show.
   describe('Supabase project settings (live)', () => {

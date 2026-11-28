@@ -13,12 +13,14 @@ import { AppError } from '@/lib/errors'
 import { EXPORT_MAX_ORDERS, type ItemsApi, type ReportsApi, type SuppliesApi } from '../types'
 import {
   callRpc,
+  isUuid,
   readQuery,
   requireSignedInRole,
   type Role,
   type SupabaseApiOptions,
   type TallyboxClient,
 } from './client'
+import { branchFor } from './branches'
 import { ORDER_COLUMNS, orderRow, toOrder } from './orders'
 
 /**
@@ -27,7 +29,8 @@ import { ORDER_COLUMNS, orderRow, toOrder } from './orders'
  * The database adds up the orders (owner_dashboard, sales_report), so the
  * browser never reads whole tables. What is true now (low stock, stock value,
  * items that sold nothing, what is left of each supply) comes from the item
- * and supply lists, through the same pure rules the demo uses.
+ * and supply lists, through the same pure rules the demo uses. A report is
+ * for one branch, or for every branch together when none is given.
  */
 
 const money = z.coerce.number()
@@ -63,6 +66,7 @@ const reportSchema = z.object({
   by_staff: z.array(
     z.object({ staff_id: z.string(), staff_name: z.string(), sales: money, orders: count }),
   ),
+  by_branch: z.array(z.object({ branch_id: z.string(), sales: money, orders: count })),
   by_day: z.array(z.object({ date_key: z.string(), sales: money, orders: count })),
   items: itemSalesSchema,
   supply_use: z.array(
@@ -109,18 +113,39 @@ export function createReportsApi(
     schema: Schema,
   ) => callRpc(client, options, name, args, schema)
 
-  async function checkRange(range: ReportRange) {
+  async function checkRange(range: ReportRange, branchId: string | null | undefined) {
     await requireRole(['owner'])
     if (!isValidRange(range)) throw new AppError('validation')
+    if (branchId && !isUuid(branchId)) throw new AppError('not_found')
+  }
+
+  const branchArg = (branchId: string | null | undefined) =>
+    branchId ? { p_branch_id: branchId } : {}
+
+  /** Each item's and supply's stock added up across every branch. */
+  async function stockEverywhere() {
+    const rows = z.array(z.object({ id: z.string(), quantity: z.number() }))
+    const [itemStock, supplyStock] = await Promise.all([
+      readQuery(options, client.from('branch_item_stock').select('id:item_id, quantity'), rows),
+      readQuery(options, client.from('branch_supply_stock').select('id:supply_id, quantity'), rows),
+    ])
+    const total = (entries: z.infer<typeof rows>) => {
+      const sums = new Map<string, number>()
+      for (const entry of entries) sums.set(entry.id, (sums.get(entry.id) ?? 0) + entry.quantity)
+      return sums
+    }
+    return { items: total(itemStock), supplies: total(supplyStock) }
   }
 
   return {
-    async dashboard() {
+    async dashboard(branchId) {
       await requireRole(['owner'])
+      if (branchId && !isUuid(branchId)) throw new AppError('not_found')
+      // Low stock is a branch's: the one asked about, or the main branch for all.
       const [sums, items, supplies] = await Promise.all([
-        rpc('owner_dashboard', {}, dashboardSchema),
-        stock.items.list(),
-        stock.supplies.list(),
+        rpc('owner_dashboard', branchArg(branchId), dashboardSchema),
+        stock.items.list(branchId),
+        stock.supplies.list(branchId),
       ])
       return {
         today: toDay(sums.today),
@@ -131,15 +156,32 @@ export function createReportsApi(
       }
     },
 
-    async summary(range) {
-      await checkRange(range)
-      const [sums, items, costs, supplies, supplyCosts] = await Promise.all([
-        rpc('sales_report', { p_from: range.from, p_to: range.to }, reportSchema),
-        stock.items.list(),
-        stock.items.costs(),
-        stock.supplies.list(),
-        stock.supplies.costs(),
-      ])
+    async summary(range, branchId) {
+      await checkRange(range, branchId)
+      const [sums, branchItems, costs, branchSupplies, supplyCosts, everywhere] = await Promise.all(
+        [
+          rpc(
+            'sales_report',
+            { p_from: range.from, p_to: range.to, ...branchArg(branchId) },
+            reportSchema,
+          ),
+          stock.items.list(branchId),
+          stock.items.costs(),
+          stock.supplies.list(branchId),
+          stock.supplies.costs(),
+          branchId ? null : stockEverywhere(),
+        ],
+      )
+      // Stock now: at the branch, or across every branch.
+      const items = everywhere
+        ? branchItems.map((item) => ({ ...item, quantity: everywhere.items.get(item.id) ?? 0 }))
+        : branchItems
+      const supplies = everywhere
+        ? branchSupplies.map((supply) => ({
+            ...supply,
+            quantity: everywhere.supplies.get(supply.id) ?? 0,
+          }))
+        : branchSupplies
       const sold = toItemSales(sums.items)
       const report: SalesReport = {
         from: range.from,
@@ -153,6 +195,11 @@ export function createReportsApi(
         byStaff: sums.by_staff.map((row) => ({
           staffId: row.staff_id,
           staffName: row.staff_name,
+          sales: row.sales,
+          orders: row.orders,
+        })),
+        byBranch: sums.by_branch.map((row) => ({
+          branchId: row.branch_id,
           sales: row.sales,
           orders: row.orders,
         })),
@@ -179,8 +226,10 @@ export function createReportsApi(
       return report
     },
 
-    async exportOrders(range) {
-      await checkRange(range)
+    async exportOrders(range, branchId) {
+      await checkRange(range, branchId)
+      // A branch that isn't this business's is not found.
+      if (branchId) await branchFor(client, options, branchId)
       const rows: z.infer<typeof orderRow>[] = []
       let total = 0
       // Oldest first, a page at a time, up to the export limit.
@@ -193,6 +242,7 @@ export function createReportsApi(
             .select(ORDER_COLUMNS, { count: 'exact' })
             .gte('date_key', range.from)
             .lte('date_key', range.to)
+            .match(branchId ? { branch_id: branchId } : {})
             .order('created_at', { ascending: true })
             .order('id', { ascending: true })
             .range(from, to)

@@ -124,6 +124,56 @@ export interface RegistrationApi {
 }
 
 // ---------------------------------------------------------------------------
+// Branches: the business's locations. Stock, sales and holds belong to one.
+// ---------------------------------------------------------------------------
+
+export interface Branch {
+  id: string
+  name: string
+  /** A short code, unique in the business: "lekki". */
+  code: string
+  address: string | null
+  phone: string | null
+  /** The main branch: anything saved without a branch belongs to it. Always open. */
+  isDefault: boolean
+  /** False means closed: its records stay, but nothing new happens there. */
+  active: boolean
+}
+
+export interface BranchInput {
+  /** Chosen by the app for a new branch, so saving twice never adds two. */
+  branchId: string
+  name: string
+  code: string
+  address: string
+  phone: string
+}
+
+/**
+ * Wherever a method takes an optional branchId, leaving it out (or null) means
+ * the main branch, except for reports, where it means every branch together.
+ */
+export interface BranchesApi {
+  /** Owners see every branch; staff see open ones. The main branch first, then by name. */
+  list(): Promise<Branch[]>
+  /**
+   * Owner only. Refused with branches_not_enabled until Tallybox switches
+   * branches on, branch_limit when the limit of open branches is reached, and
+   * branch_name_taken or branch_code_taken.
+   */
+  create(input: BranchInput): Promise<Branch>
+  /** Owner only. */
+  update(input: BranchInput): Promise<Branch>
+  /**
+   * Owner only. Closing keeps every record; the main branch can't be closed
+   * (branch_is_default). Opening one again needs a free slot (branch_limit).
+   */
+  setActive(input: { branchId: string; active: boolean }): Promise<Branch>
+  /** Owner only. Makes an open branch the main branch (branch_inactive if closed). */
+  setDefault(branchId: string): Promise<void>
+}
+
+// ---------------------------------------------------------------------------
 // Items (read by staff and owners; cost prices are owner-only)
 // ---------------------------------------------------------------------------
 
@@ -136,7 +186,7 @@ export interface Item {
   price: number
   /** False when the item doesn't count its own stock (it may use shared supplies, or nothing). */
   tracksOwnStock: boolean
-  /** Own stock on hand. Only meaningful when tracksOwnStock is true. */
+  /** Own stock on hand at the branch asked about. Only meaningful when tracksOwnStock is true. */
   quantity: number
   /** Shared supplies each unit sold uses, for example 1 bottle and 1 cap. */
   supplies: ItemSupplyUse[]
@@ -177,6 +227,8 @@ export interface ItemInput {
   lowStockLevel: number | null
   /** New items only; later changes go through restocks and adjustments. */
   openingQuantity: number
+  /** Where a new item's opening count goes. Default: the main branch. */
+  openingBranchId?: string | null
   /** Count this item's own stock. On by default. */
   tracksOwnStock: boolean
   /** Shared supplies used per unit sold. Empty means none. Changes apply to new sales only. */
@@ -193,8 +245,12 @@ export interface StockModeChange {
 }
 
 export interface ItemsApi {
-  /** Staff see items on sale. Owners also see archived items. Sorted by name. */
-  list(): Promise<Item[]>
+  /**
+   * Staff see items on sale. Owners also see archived items. Sorted by name.
+   * Quantities, what can be sold and low-stock levels are those of the branch
+   * (the main branch when none is given).
+   */
+  list(branchId?: string | null): Promise<Item[]>
   /** Owner only: cost prices by item id. Items without one are left out. */
   costs(): Promise<Record<string, number>>
   /** Owner only. Creates or edits. Never changes quantity, except the opening count of a new item. */
@@ -233,11 +289,17 @@ export interface SupplyInput {
   lowStockLevel: number | null
   /** New supplies only. */
   openingQuantity: number
+  /** Where a new supply's opening count goes. Default: the main branch. */
+  openingBranchId?: string | null
 }
 
 export interface SuppliesApi {
-  /** Staff see supplies on sale (to know what can be sold), never costs. Owners also see archived ones. */
-  list(): Promise<Supply[]>
+  /**
+   * Staff see supplies on sale (to know what can be sold), never costs. Owners
+   * also see archived ones. Quantities are those of the branch (the main
+   * branch when none is given).
+   */
+  list(branchId?: string | null): Promise<Supply[]>
   /** Owner only: cost prices by supply id. */
   costs(): Promise<Record<string, number>>
   /** Owner only. */
@@ -253,6 +315,8 @@ export interface SuppliesApi {
 
 export interface StockMovement {
   id: string
+  /** Where it happened. */
+  branchId: string
   /** Exactly one of itemId and supplyId is set. */
   itemId: string | null
   supplyId: string | null
@@ -280,6 +344,7 @@ export interface StockMovement {
 }
 
 export interface MovementFilter {
+  branchId?: string
   itemId?: string
   supplyId?: string
   type?: MovementType
@@ -305,6 +370,8 @@ export interface RestockInput {
   supplier: string
   note: string
   lines: RestockLine[]
+  /** Where the delivery arrived. Default: the main branch. */
+  branchId?: string | null
 }
 
 /** Adjusts an item's own stock or a supply: exactly one of itemId and supplyId. */
@@ -317,6 +384,8 @@ export interface AdjustInput {
   reason: AdjustReason
   /** Required when the reason is "other". */
   note: string
+  /** Where the count was made; expectedQuantity is that branch's. Default: the main branch. */
+  branchId?: string | null
 }
 
 export interface StockApi {
@@ -335,7 +404,10 @@ export interface Dashboard {
   today: DaySummary
   yesterday: DaySummary
   topItemsToday: ItemSales[]
-  /** Items on sale that count their own stock, at or below their low-stock level, emptiest first. */
+  /**
+   * Items on sale that count their own stock, at or below their low-stock
+   * level, emptiest first: at the branch asked about (the main branch for all).
+   */
   lowStock: Item[]
   /** Supplies at or below their low-stock level, emptiest first. */
   lowSupplies: Supply[]
@@ -352,12 +424,12 @@ export interface OrderExport {
 }
 
 export interface ReportsApi {
-  /** Owner only. */
-  dashboard(): Promise<Dashboard>
-  /** Owner only. At most REPORT_MAX_DAYS days. */
-  summary(range: ReportRange): Promise<SalesReport>
+  /** Owner only. One branch, or every branch together when none is given. */
+  dashboard(branchId?: string | null): Promise<Dashboard>
+  /** Owner only. At most REPORT_MAX_DAYS days. One branch, or all when none is given. */
+  summary(range: ReportRange, branchId?: string | null): Promise<SalesReport>
   /** Owner only. Every order in the range, completed and voided, for a CSV file. */
-  exportOrders(range: ReportRange): Promise<OrderExport>
+  exportOrders(range: ReportRange, branchId?: string | null): Promise<OrderExport>
 }
 
 // ---------------------------------------------------------------------------
@@ -379,6 +451,9 @@ export interface BusinessSettings {
   /** The faint mark behind receipts: Tallybox by default, the owner's own, or none. */
   watermark: WatermarkSettings
   accessEndsAt: string | null
+  /** Whether Tallybox has switched on more than one branch, and how many may be open. */
+  branchesEnabled: boolean
+  maxBranches: number
 }
 
 export interface BusinessSettingsInput {
@@ -418,6 +493,8 @@ export interface OrderLine {
 export interface Order {
   id: string
   orderNumber: number
+  /** Where it was sold. */
+  branchId: string
   status: OrderStatus
   staffId: string
   staffName: string
@@ -456,6 +533,8 @@ export interface CreateOrderInput {
   note: string
   /** The held order this came from, which is removed in the same step. */
   heldOrderId?: string | null
+  /** Where it is sold; its stock is taken there. Default: the main branch. */
+  branchId?: string | null
 }
 
 /**
@@ -476,6 +555,8 @@ export interface OfflineOrderInput {
   customerName: string
   customerPhone: string
   note: string
+  /** Where it was sold (it may have closed since). Default: the main branch. */
+  branchId?: string | null
 }
 
 export interface OrdersApi {
@@ -507,6 +588,7 @@ export interface OrderFilter {
   /** Business days, "YYYY-MM-DD", inclusive. */
   from: string
   to: string
+  branchId?: string
   staffId?: string
   status?: OrderStatus
   paymentMethod?: PaymentMethod
@@ -526,13 +608,15 @@ export interface HeldOrderLine {
   /** Current details of the item, for display. A hold stores only item and quantity. */
   name: string
   unitPrice: number
-  /** How many can be sold now (own stock). Null when nothing limits it. */
+  /** How many can be sold now at the hold's branch (own stock). Null when nothing limits it. */
   available: number | null
   active: boolean
 }
 
 export interface HeldOrder {
   id: string
+  /** Where it was made: it is confirmed there. */
+  branchId: string
   staffId: string
   staffName: string
   customerName: string | null
@@ -552,6 +636,8 @@ export interface SaveHeldOrderInput {
   customerName: string
   customerPhone: string
   note: string
+  /** A new hold's branch (an edited hold keeps its own). Default: the main branch. */
+  branchId?: string | null
 }
 
 export interface HeldOrdersApi {
@@ -617,6 +703,10 @@ export interface AdminBusinessDetail extends AdminBusiness {
   phone: string | null
   timezone: string
   currencyCode: string
+  branchesEnabled: boolean
+  maxBranches: number
+  /** Open branches, the main one included. */
+  openBranchCount: number
 }
 
 export interface PlatformCounts {
@@ -681,6 +771,12 @@ export interface AdminApi {
     days: number | null
   }): Promise<{ accessEndsAt: string | null }>
   createOwnerResetLink(businessId: string): Promise<OwnerResetLink>
+  /** Switches more branches on or off for a business, and sets how many may be open. */
+  setBranchLimits(input: {
+    businessId: string
+    enabled: boolean
+    maxBranches: number
+  }): Promise<void>
   listActivationCodes(): Promise<AdminActivationCode[]>
   generateActivationCode(input: GenerateCodeInput): Promise<GeneratedCode>
   revokeActivationCode(codeId: string): Promise<void>
@@ -718,6 +814,7 @@ export interface TallyboxApi {
   auth: AuthApi
   registration: RegistrationApi
   staff: StaffApi
+  branches: BranchesApi
   items: ItemsApi
   orders: OrdersApi
   held: HeldOrdersApi

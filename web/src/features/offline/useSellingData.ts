@@ -1,7 +1,9 @@
 import { useEffect, useMemo } from 'react'
-import type { BusinessSettings, Item, Supply } from '@/api/types'
+import type { Branch, BusinessSettings, Item, Supply } from '@/api/types'
+import { mainBranch } from '@/domain/branches'
 import { availableToSell, suppliesCover, supplyDeductions } from '@/domain/supplies'
 import { useSessionUser } from '@/features/auth/session'
+import { useBranches } from '@/features/branches/api'
 import { useBusinessSettings } from '@/features/business/api'
 import { useItems } from '@/features/items/api'
 import { useSupplies } from '@/features/supplies/api'
@@ -18,6 +20,10 @@ export type SellingData =
       items: Item[]
       supplies: Supply[]
       settings: BusinessSettings
+      /** Where this phone sells: the stock shown is this branch's. Null: the main branch. */
+      branchId: string | null
+      /** The business's branches, as far as known (for receipts). */
+      branches: Branch[]
       /** The logo as a data URL when it was saved for offline receipts. */
       logoDataUrl: string | null
       /** True when selling from this phone's saved copy (offline). */
@@ -28,8 +34,9 @@ export type SellingData =
 /**
  * What New order sells from: the live items, supplies and shop details when
  * online (saved on the phone each time, for offline), or the saved copy when
- * offline. Either way, the sales this phone made offline and hasn't sent yet
- * are taken off the stock shown, so the phone never sells what it already sold.
+ * offline. Either way, the sales this phone made offline at the same branch
+ * and hasn't sent yet are taken off the stock shown, so the phone never sells
+ * what it already sold. It sells at the main branch.
  */
 export function useSellingData(): SellingData {
   const user = useSessionUser()
@@ -37,7 +44,10 @@ export function useSellingData(): SellingData {
   const items = useItems()
   const supplies = useSupplies()
   const settings = useBusinessSettings()
+  const branches = useBranches()
   const offline = useOfflineState(user.id)
+  // The items and supplies read here are the main branch's.
+  const liveBranchId = branches.data ? (mainBranch(branches.data)?.id ?? null) : null
 
   const live =
     items.data && supplies.data && settings.data
@@ -54,6 +64,8 @@ export function useSellingData(): SellingData {
       saveSnapshot(user.id, {
         savedAt: new Date().toISOString(),
         businessId: live.settings.id,
+        branchId: liveBranchId,
+        branches: branches.data ?? [],
         items: live.items,
         supplies: live.supplies,
         settings: live.settings,
@@ -64,9 +76,9 @@ export function useSellingData(): SellingData {
     return () => {
       cancelled = true
     }
-    // The three objects change only when the data does.
+    // The objects change only when the data does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items.data, supplies.data, settings.data, user.id])
+  }, [items.data, supplies.data, settings.data, branches.data, user.id])
 
   const failed = items.error ?? supplies.error ?? settings.error
   const snapshot =
@@ -75,21 +87,37 @@ export function useSellingData(): SellingData {
       ? offline.snapshot
       : null
   const source = live
-    ? { ...live, logoDataUrl: snapshot?.logoDataUrl ?? null, fromSnapshot: false, savedAt: null }
+    ? {
+        ...live,
+        branchId: liveBranchId,
+        branches: branches.data ?? snapshot?.branches ?? [],
+        logoDataUrl: snapshot?.logoDataUrl ?? null,
+        fromSnapshot: false,
+        savedAt: null,
+      }
     : snapshot && (!online || failed)
       ? {
           items: snapshot.items,
           supplies: snapshot.supplies,
           settings: snapshot.settings,
+          branchId: snapshot.branchId ?? null,
+          branches: snapshot.branches ?? [],
           logoDataUrl: snapshot.logoDataUrl,
           fromSnapshot: true,
           savedAt: snapshot.savedAt,
         }
       : null
 
+  // Only this branch's unsent sales come off its stock. A sale kept without a
+  // branch (from before branches) belongs to the main branch.
+  const mainId = source ? (mainBranch(source.branches)?.id ?? null) : null
+  const here = (branchId: string | null | undefined) => branchId ?? mainId ?? null
+  const pendingHere = source
+    ? offline.pending.filter((sale) => here(sale.input.branchId) === here(source.branchId))
+    : []
   const adjusted = useMemo(
-    () => (source ? afterPendingSales(source.items, source.supplies, offline.pending) : null),
-    [source?.items, source?.supplies, offline.pending], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (source ? afterPendingSales(source.items, source.supplies, pendingHere) : null),
+    [source?.items, source?.supplies, offline.pending, source?.branchId, mainId], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   if (source && adjusted) return { status: 'ready', ...source, ...adjusted }

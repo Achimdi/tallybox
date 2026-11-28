@@ -40,11 +40,12 @@ import {
  */
 
 export const ORDER_COLUMNS =
-  'id, order_number, status, staff_id, staff_name, total, payment_method, payment_reference, payment_confirmed_by_name, payment_confirmed_at, customer_name, customer_phone, note, date_key, created_at, voided_at, voided_by_name, void_reason, offline_ref, offline_flags, order_lines(item_id, name, unit_price, qty, line_total, line_no)'
+  'id, order_number, branch_id, status, staff_id, staff_name, total, payment_method, payment_reference, payment_confirmed_by_name, payment_confirmed_at, customer_name, customer_phone, note, date_key, created_at, voided_at, voided_by_name, void_reason, offline_ref, offline_flags, order_lines(item_id, name, unit_price, qty, line_total, line_no)'
 
 export const orderRow = z.object({
   id: z.string(),
   order_number: z.coerce.number(),
+  branch_id: z.string(),
   status: z.enum(['completed', 'voided']),
   staff_id: z.string().nullable(),
   staff_name: z.string(),
@@ -76,10 +77,11 @@ export const orderRow = z.object({
 })
 
 const HELD_COLUMNS =
-  'id, staff_id, staff_name, customer_name, customer_phone, note, created_at, updated_at, held_order_lines(item_id, qty, line_no)'
+  'id, branch_id, staff_id, staff_name, customer_name, customer_phone, note, created_at, updated_at, held_order_lines(item_id, qty, line_no)'
 
 const heldRow = z.object({
   id: z.string(),
+  branch_id: z.string(),
   staff_id: z.string().nullable(),
   staff_name: z.string(),
   customer_name: z.string().nullable(),
@@ -93,7 +95,7 @@ const heldRow = z.object({
 })
 
 const BUSINESS_COLUMNS =
-  'id, name, business_code, currency_code, timezone, address, phone, receipt_footer, default_low_stock_level, logo_path, subscription_ends_at, receipt_watermark, receipt_watermark_text, receipt_watermark_logo'
+  'id, name, business_code, currency_code, timezone, address, phone, receipt_footer, default_low_stock_level, logo_path, subscription_ends_at, receipt_watermark, receipt_watermark_text, receipt_watermark_logo, branches_enabled, max_branches'
 
 const businessRow = z.object({
   id: z.string(),
@@ -110,12 +112,15 @@ const businessRow = z.object({
   receipt_watermark: z.enum(WATERMARK_KINDS),
   receipt_watermark_text: z.string().nullable(),
   receipt_watermark_logo: z.boolean(),
+  branches_enabled: z.boolean(),
+  max_branches: z.number(),
 })
 
 export function toOrder(row: z.infer<typeof orderRow>): Order {
   return {
     id: row.id,
     orderNumber: row.order_number,
+    branchId: row.branch_id,
     status: row.status,
     staffId: row.staff_id ?? '',
     staffName: row.staff_name,
@@ -154,6 +159,7 @@ const offlineResult = z.object({
   date_key: z.string(),
   total: z.coerce.number(),
   offline_flags: z.array(z.enum(OFFLINE_FLAGS)),
+  branch_id: z.string(),
 })
 
 /** Text as the database keeps it: spaces collapsed, blank means none. */
@@ -182,6 +188,7 @@ function toHeldOrder(
     })
   return {
     id: row.id,
+    branchId: row.branch_id,
     staffId: row.staff_id ?? '',
     staffName: row.staff_name,
     customerName: row.customer_name,
@@ -238,9 +245,16 @@ export function createOrdersApi(
    * the same way the demo does. If stock has changed again since, the
    * database's answer still stands, just without the names.
    */
-  async function explainRefusal(refusal: AppError, cart: readonly CartLine[]): Promise<AppError> {
+  async function explainRefusal(
+    refusal: AppError,
+    cart: readonly CartLine[],
+    branchId: string | null | undefined,
+  ): Promise<AppError> {
     try {
-      const [items, supplies] = await Promise.all([stock.items.list(), stock.supplies.list()])
+      const [items, supplies] = await Promise.all([
+        stock.items.list(branchId),
+        stock.supplies.list(branchId),
+      ])
       const check = checkOrder(
         normalizeCart(cart) ?? [],
         new Map(items.map((item) => [item.id, item])),
@@ -285,11 +299,12 @@ export function createOrdersApi(
             p_customer_phone: input.customerPhone,
             p_note: input.note,
             ...(input.heldOrderId ? { p_held_order_id: input.heldOrderId } : {}),
+            ...(input.branchId ? { p_branch_id: input.branchId } : {}),
           },
           z.string(),
         )
       } catch (thrown) {
-        if (isStockRefusal(thrown)) throw await explainRefusal(thrown, input.lines)
+        if (isStockRefusal(thrown)) throw await explainRefusal(thrown, input.lines, input.branchId)
         throw thrown
       }
       return readOrder(orderId)
@@ -314,6 +329,7 @@ export function createOrdersApi(
           p_customer_name: input.customerName,
           p_customer_phone: input.customerPhone,
           p_note: input.note,
+          ...(input.branchId ? { p_branch_id: input.branchId } : {}),
         },
         offlineResult,
       )
@@ -333,6 +349,7 @@ export function createOrdersApi(
         return {
           id: result.id,
           orderNumber: result.order_number,
+          branchId: result.branch_id,
           status: 'completed',
           staffId: userId,
           staffName,
@@ -400,6 +417,10 @@ export function createOrdersApi(
         .select(ORDER_COLUMNS, { count: 'exact' })
         .gte('date_key', filter.from)
         .lte('date_key', filter.to)
+      if (filter.branchId) {
+        if (!isUuid(filter.branchId)) return { rows: [], total: 0 }
+        query = query.eq('branch_id', filter.branchId)
+      }
       if (filter.staffId) query = query.eq('staff_id', filter.staffId)
       if (filter.status) query = query.eq('status', filter.status)
       if (filter.paymentMethod) query = query.eq('payment_method', filter.paymentMethod)
@@ -431,15 +452,27 @@ export function createOrdersApi(
   async function readHolds(heldOrderId?: string): Promise<HeldOrder[]> {
     let query = client.from('held_orders').select(HELD_COLUMNS)
     if (heldOrderId) query = query.eq('id', heldOrderId)
-    const [rows, items] = await Promise.all([
-      read(
-        query.order('updated_at', { ascending: false }).order('id', { ascending: false }),
-        z.array(heldRow),
-      ),
-      stock.items.list(),
-    ])
-    const itemsById = new Map(items.map((item) => [item.id, item]))
-    return rows.map((row) => toHeldOrder(row, itemsById))
+    const rows = await read(
+      query.order('updated_at', { ascending: false }).order('id', { ascending: false }),
+      z.array(heldRow),
+    )
+    // Each hold is shown with its own branch's stock. A branch this person can
+    // no longer see (closed) shows the main branch's names and prices.
+    const branchIds = [...new Set(rows.map((row) => row.branch_id))]
+    const lists = await Promise.all(
+      branchIds.map(async (branchId) => {
+        try {
+          return [branchId, await stock.items.list(branchId)] as const
+        } catch (thrown) {
+          if (!(thrown instanceof AppError) || thrown.code !== 'not_found') throw thrown
+          return [branchId, await stock.items.list()] as const
+        }
+      }),
+    )
+    const itemsAt = new Map(
+      lists.map(([branchId, items]) => [branchId, new Map(items.map((item) => [item.id, item]))]),
+    )
+    return rows.map((row) => toHeldOrder(row, itemsAt.get(row.branch_id) ?? new Map()))
   }
 
   const held: HeldOrdersApi = {
@@ -462,11 +495,12 @@ export function createOrdersApi(
             p_customer_name: input.customerName,
             p_customer_phone: input.customerPhone,
             p_note: input.note,
+            ...(input.branchId ? { p_branch_id: input.branchId } : {}),
           },
           z.string(),
         )
       } catch (thrown) {
-        if (isStockRefusal(thrown)) throw await explainRefusal(thrown, input.lines)
+        if (isStockRefusal(thrown)) throw await explainRefusal(thrown, input.lines, input.branchId)
         throw thrown
       }
       const [saved] = await readHolds(heldOrderId)
@@ -504,6 +538,8 @@ export function createOrdersApi(
         useLogo: row.receipt_watermark_logo,
       },
       accessEndsAt: row.subscription_ends_at ? isoTime(row.subscription_ends_at) : null,
+      branchesEnabled: row.branches_enabled,
+      maxBranches: row.max_branches,
     }
   }
 

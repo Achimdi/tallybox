@@ -31,6 +31,10 @@ export interface StaffSales extends SalesByKey {
   staffName: string
 }
 
+export interface BranchSales extends SalesByKey {
+  branchId: string
+}
+
 export interface StockValue {
   /** Own stock on hand valued at cost, for items with a cost price. */
   atCost: number
@@ -63,6 +67,8 @@ export interface SalesReport extends ReportRange {
   voidedTotal: number
   byPaymentMethod: Record<PaymentMethod, SalesByKey>
   byStaff: StaffSales[]
+  /** Branches that sold something in the range, most first. */
+  byBranch: BranchSales[]
   /** Every day in the range, including days with no sales. */
   byDay: DaySales[]
   /** Every item on sale, best seller first. Items that sold nothing come last. */
@@ -124,8 +130,8 @@ export interface SupplyFacts {
   sales: readonly SupplySaleFact[]
 }
 
-/** Orders here carry their id so supply use can be matched to them. */
-type ReportOrder = OrderFacts & { id?: string }
+/** Orders here carry their id so supply use can be matched to them, and their branch. */
+type ReportOrder = OrderFacts & { id?: string; branchId?: string }
 
 export function buildSalesReport(
   orders: readonly ReportOrder[],
@@ -138,6 +144,7 @@ export function buildSalesReport(
     PAYMENT_METHODS.map((method) => [method.value, { sales: 0, orders: 0 }]),
   ) as Record<PaymentMethod, SalesByKey>
   const byStaff = new Map<string, StaffSales>()
+  const byBranch = new Map<string, BranchSales>()
   const byDay = new Map<string, DaySales>()
 
   let sales = 0
@@ -164,6 +171,16 @@ export function buildSalesReport(
     staff.sales += order.total
     staff.orders += 1
     byStaff.set(order.staffId, staff)
+    if (order.branchId) {
+      const branch = byBranch.get(order.branchId) ?? {
+        branchId: order.branchId,
+        sales: 0,
+        orders: 0,
+      }
+      branch.sales += order.total
+      branch.orders += 1
+      byBranch.set(order.branchId, branch)
+    }
     const day = byDay.get(order.dateKey) ?? { dateKey: order.dateKey, sales: 0, orders: 0 }
     day.sales += order.total
     day.orders += 1
@@ -183,6 +200,9 @@ export function buildSalesReport(
     voidedTotal,
     byPaymentMethod,
     byStaff: [...byStaff.values()].sort((a, b) => b.sales - a.sales),
+    byBranch: [...byBranch.values()].sort(
+      (a, b) => b.sales - a.sales || a.branchId.localeCompare(b.branchId),
+    ),
     byDay: fillDays(range, [...byDay.values()]),
     items: [...sold, ...unsoldItems(catalogue, sold)],
     stockValue: valueStock(catalogue, costs, supplyFacts),

@@ -253,7 +253,8 @@ select is(
   '{"id":"b0000000-0000-0000-0000-00000000000a","name":"Shop A","business_code":"shop-a","status":"active",
     "access_filter":"ok","owner_name":"Owner A","owner_email":"owner-a@a.test","staff_count":1,
     "active_staff_count":1,"suspended_at":null,"suspended_reason":null,"phone":null,"timezone":"UTC",
-    "currency_code":"NGN","order_count":0,"order_count_today":0}'::jsonb,
+    "currency_code":"NGN","order_count":0,"order_count_today":0,
+    "branches_enabled":false,"max_branches":1,"open_branch_count":1}'::jsonb,
   'the super-admin can open one business in detail'
 );
 select throws_ok(

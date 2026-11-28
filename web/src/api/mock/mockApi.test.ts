@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { AppError } from '@/lib/errors'
 import { createTestApi, DEMO } from '@/test/mockApi'
 import { describeAccountsContract } from '../contract/accounts.contract'
+import { describeBranchesContract } from '../contract/branches.contract'
 import { describeOrdersContract } from '../contract/orders.contract'
 import { describeOwnerContract } from '../contract/owner.contract'
 import { describeSuppliesContract } from '../contract/supplies.contract'
@@ -191,39 +192,56 @@ describeSuppliesContract('mock', async () => {
   })
 })
 
+describeBranchesContract('mock', async () => {
+  const test = createTestApi()
+  return Promise.resolve({
+    api: test.api,
+    otherBrowser: test.otherBrowser,
+    owner: DEMO.owner,
+    staffA: DEMO.staff,
+    staffB: { ...DEMO.staff, username: 'bola' },
+    developer: DEMO.developer,
+  })
+})
+
 describe('mock data layer: the demo shop and its stock ledger', () => {
   /** Reads the stored demo data, the way a database test would read tables. */
   function stored(test: ReturnType<typeof createTestApi>): MockDb {
     return JSON.parse(test.storage.get(STORAGE_KEY) ?? '{}') as MockDb
   }
 
+  /** Every branch's stock equals that branch's own ledger, and never went below 0. */
   function expectLedgerMatchesStock(db: MockDb) {
-    for (const item of db.items) {
-      const moves = db.stockMovements.filter((move) => move.itemId === item.id)
-      expect(
-        moves.reduce((sum, move) => sum + move.delta, 0),
-        item.name,
-      ).toBe(item.quantity)
-      for (const move of moves) {
-        expect(move.quantityAfter, item.name).toBe(move.quantityBefore + move.delta)
-        expect(move.quantityAfter, item.name).toBeGreaterThanOrEqual(0)
+    const targets = [
+      ...db.items.map((item) => ({ name: item.name, key: { itemId: item.id } })),
+      ...db.supplies.map((supply) => ({ name: supply.name, key: { supplyId: supply.id } })),
+    ]
+    for (const branch of db.branches) {
+      for (const { name, key } of targets) {
+        const isIt = (row: { itemId: string | null; supplyId: string | null }) =>
+          'itemId' in key ? row.itemId === key.itemId : row.supplyId === key.supplyId
+        const moves = db.stockMovements.filter((move) => move.branchId === branch.id && isIt(move))
+        const quantity =
+          db.branchStock.find((row) => row.branchId === branch.id && isIt(row))?.quantity ?? 0
+        expect(
+          moves.reduce((sum, move) => sum + move.delta, 0),
+          `${name} at ${branch.name}`,
+        ).toBe(quantity)
+        for (const move of moves) {
+          expect(move.quantityAfter, name).toBe(move.quantityBefore + move.delta)
+          expect(move.quantityAfter, name).toBeGreaterThanOrEqual(0)
+        }
       }
     }
-    // Shared supplies follow the same rule.
-    for (const supply of db.supplies) {
-      const moves = db.stockMovements.filter((move) => move.supplyId === supply.id)
-      expect(
-        moves.reduce((sum, move) => sum + move.delta, 0),
-        supply.name,
-      ).toBe(supply.quantity)
-      for (const move of moves) {
-        expect(move.quantityAfter, supply.name).toBe(move.quantityBefore + move.delta)
-        expect(move.quantityAfter, supply.name).toBeGreaterThanOrEqual(0)
-      }
-    }
-    // Every entry belongs to exactly one of the two.
+    // Every entry belongs to exactly one of the two, at one of the business's branches.
     for (const move of db.stockMovements) {
       expect(Boolean(move.itemId) !== Boolean(move.supplyId), move.id).toBe(true)
+      expect(
+        db.branches.some(
+          (branch) => branch.id === move.branchId && branch.businessId === move.businessId,
+        ),
+        move.id,
+      ).toBe(true)
     }
   }
 

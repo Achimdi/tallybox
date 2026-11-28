@@ -108,6 +108,7 @@ export function ReceiptDocument({ receipt, paper }: { receipt: ReceiptData; pape
         <div className="font-bold" style={{ fontSize: small ? '11pt' : '13pt' }}>
           {receipt.businessName}
         </div>
+        {receipt.branchName ? <div className="font-bold">{receipt.branchName}</div> : null}
         {receipt.address ? <div>{receipt.address}</div> : null}
         {receipt.phone ? <div>{receipt.phone}</div> : null}
         {receipt.voided ? (

@@ -3,12 +3,12 @@ import type { PaymentMethod } from '@/domain/orders'
 import { dateKey } from '@/lib/dates'
 import type {
   MockHeldOrder,
-  MockItem,
   MockItemCost,
   MockOrder,
   MockRestock,
   MockStockMovement,
   MovementType,
+  SeedItem,
 } from './store'
 
 /**
@@ -467,6 +467,8 @@ function seededRandom(seed: number): () => number {
 export interface SalesSeedInput {
   now: Date
   businessId: string
+  /** The main branch: everything here happened there. */
+  branchId: string
   timezone: string
   ownerId: string
   ownerName: string
@@ -476,7 +478,7 @@ export interface SalesSeedInput {
 }
 
 export interface SalesSeed {
-  items: MockItem[]
+  items: SeedItem[]
   itemCosts: MockItemCost[]
   stockMovements: MockStockMovement[]
   orders: MockOrder[]
@@ -492,14 +494,14 @@ type Event =
   | { kind: 'adjustment'; at: number; itemKey: string; delta: number }
 
 export function createSalesSeed(input: SalesSeedInput): SalesSeed {
-  const { now, businessId, timezone } = input
+  const { now, businessId, branchId, timezone } = input
   const random = seededRandom(20261113)
   const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!
   const iso = (ms: number) => new Date(ms).toISOString()
   const id = (prefix: string, index: number) => `${prefix}-${businessId}-${index}`
   const nowMs = now.getTime()
 
-  const items: MockItem[] = CATALOGUE.map((entry, index) => ({
+  const items: SeedItem[] = CATALOGUE.map((entry, index) => ({
     id: id('item', index),
     businessId,
     name: entry.name,
@@ -536,7 +538,7 @@ export function createSalesSeed(input: SalesSeedInput): SalesSeed {
   interface DraftOrder {
     at: number
     staff: { id: string; name: string }
-    lines: { item: MockItem; quantity: number }[]
+    lines: { item: SeedItem; quantity: number }[]
     paymentMethod: PaymentMethod
     customerName: string | null
   }
@@ -545,10 +547,10 @@ export function createSalesSeed(input: SalesSeedInput): SalesSeed {
   const draftOrder = (
     at: number,
     staff: { id: string; name: string },
-    pool: readonly MockItem[],
+    pool: readonly SeedItem[],
   ) => {
     const lineCount = 1 + Math.floor(random() * 3)
-    const chosen = new Map<string, { item: MockItem; quantity: number }>()
+    const chosen = new Map<string, { item: SeedItem; quantity: number }>()
     for (let line = 0; line < lineCount; line += 1) {
       const item = pick(pool)
       const quantity = 1 + Math.floor(random() * 3)
@@ -636,7 +638,7 @@ export function createSalesSeed(input: SalesSeedInput): SalesSeed {
   events.sort((a, b) => a.at - b.at)
 
   /** Stock changes each event makes, per item. */
-  const changesOf = (event: Event): { item: MockItem; delta: number }[] => {
+  const changesOf = (event: Event): { item: SeedItem; delta: number }[] => {
     if (event.kind === 'sale')
       return drafts[event.orderIndex]!.lines.map((line) => ({
         item: line.item,
@@ -674,7 +676,7 @@ export function createSalesSeed(input: SalesSeedInput): SalesSeed {
   const stockMovements: MockStockMovement[] = []
   const quantity = new Map<string, number>()
   const movement = (
-    item: MockItem,
+    item: SeedItem,
     type: MovementType,
     delta: number,
     at: number,
@@ -686,6 +688,7 @@ export function createSalesSeed(input: SalesSeedInput): SalesSeed {
     stockMovements.push({
       id: id('move', stockMovements.length),
       businessId,
+      branchId,
       itemId: item.id,
       supplyId: null,
       itemName: item.name,
@@ -731,6 +734,7 @@ export function createSalesSeed(input: SalesSeedInput): SalesSeed {
     return {
       id: id('order', index),
       businessId,
+      branchId,
       orderNumber: index + 1,
       clientOrderId: id('client-order', index),
       staffId: draft.staff.id,
@@ -793,6 +797,7 @@ export function createSalesSeed(input: SalesSeedInput): SalesSeed {
     {
       id: id('held', 0),
       businessId,
+      branchId,
       staffId: input.heldBy.id,
       staffName: input.heldBy.name,
       customerName: 'Mrs Bello',
@@ -813,6 +818,7 @@ export function createSalesSeed(input: SalesSeedInput): SalesSeed {
         {
           id: restockId,
           businessId,
+          branchId,
           clientId: id('restock-client', 0),
           supplier: 'MedSupply Ltd',
           note: 'Weekly delivery',

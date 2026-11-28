@@ -3,7 +3,7 @@
 
 begin;
 
-select plan(64);
+select plan(66);
 
 select tests.create_user('dev@tallybox.test', '{"role":"super_admin"}', 'aaaaaaaa-0000-0000-0000-000000000001');
 select tests.create_user('owner-a@a.test', '{"role":"owner","business_id":"b0000000-0000-0000-0000-00000000000a"}', 'aaaaaaaa-0000-0000-0000-0000000000a1');
@@ -354,11 +354,18 @@ select is(
   2,
   'and only open ones come with their session'
 );
-select ok(
+select is(
   public.create_offline_order('f2000000-0000-0000-0000-000000000005', 'OFF-K7QM-0001', now() - interval '1 hour',
     '[{"item_id":"c0000000-0000-0000-0000-000000000003","quantity":1,"unit_price":80000,"name":"Bread"}]',
-    'cash', null, null, null, null, 'e0000000-0000-0000-0000-000000000003') ? 'id',
+    'cash', null, null, null, null, 'e0000000-0000-0000-0000-000000000003') ->> 'branch_id',
+  'e0000000-0000-0000-0000-000000000003',
   'a sale made offline at Ikeja before it closed is still recorded there'
+);
+select throws_ok(
+  $$ select public.create_offline_order('f2000000-0000-0000-0000-000000000006', 'OFF-K7QM-0002', now(),
+       '[{"item_id":"c0000000-0000-0000-0000-000000000001","quantity":1,"unit_price":20000,"name":"Water"}]',
+       'cash', null, null, null, null, 'e0000000-0000-0000-0000-0000000000ff') $$,
+  'P0001', 'validation', 'an offline sale is never moved to another branch: an unknown one is refused'
 );
 
 select tests.authenticate_as('aaaaaaaa-0000-0000-0000-0000000000a1');
@@ -393,6 +400,15 @@ select results_eq(
   $$ select code from public.branches where is_default $$,
   $$ values ('lekki'::text) $$,
   'there is still exactly one main branch'
+);
+
+select tests.authenticate_as('aaaaaaaa-0000-0000-0000-000000000001');
+select results_eq(
+  $$ select (r ->> 'branches_enabled')::boolean, (r ->> 'max_branches')::int,
+            (r ->> 'open_branch_count')::int, (r ->> 'order_count')::int
+     from (select public.admin_get_business('b0000000-0000-0000-0000-00000000000a') as r) x $$,
+  $$ values (true, 1, 2, 3) $$,
+  'the developer sees the branches, and the real number of orders'
 );
 
 -- ---------------------------------------------------------------------------

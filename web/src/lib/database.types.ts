@@ -61,15 +61,207 @@ export type Database = {
           },
         ]
       }
+      audit_log: {
+        Row: {
+          action: string
+          actor_name: string
+          actor_role: string
+          actor_user_id: string | null
+          after_data: Json | null
+          before_data: Json | null
+          branch_id: string | null
+          business_id: string
+          created_at: string
+          description: string
+          entity_id: string | null
+          entity_type: string
+          id: string
+          metadata: Json | null
+        }
+        Insert: {
+          action: string
+          actor_name: string
+          actor_role: string
+          actor_user_id?: string | null
+          after_data?: Json | null
+          before_data?: Json | null
+          branch_id?: string | null
+          business_id: string
+          created_at?: string
+          description: string
+          entity_id?: string | null
+          entity_type: string
+          id?: string
+          metadata?: Json | null
+        }
+        Update: {
+          action?: string
+          actor_name?: string
+          actor_role?: string
+          actor_user_id?: string | null
+          after_data?: Json | null
+          before_data?: Json | null
+          branch_id?: string | null
+          business_id?: string
+          created_at?: string
+          description?: string
+          entity_id?: string | null
+          entity_type?: string
+          id?: string
+          metadata?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'audit_log_business_id_fkey'
+            columns: ['business_id']
+            isOneToOne: false
+            referencedRelation: 'businesses'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      branch_item_stock: {
+        Row: {
+          branch_id: string
+          business_id: string
+          item_id: string
+          low_stock_level: number | null
+          quantity: number
+        }
+        Insert: {
+          branch_id: string
+          business_id: string
+          item_id: string
+          low_stock_level?: number | null
+          quantity?: number
+        }
+        Update: {
+          branch_id?: string
+          business_id?: string
+          item_id?: string
+          low_stock_level?: number | null
+          quantity?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'branch_item_stock_branch_id_business_id_fkey'
+            columns: ['branch_id', 'business_id']
+            isOneToOne: false
+            referencedRelation: 'branches'
+            referencedColumns: ['id', 'business_id']
+          },
+          {
+            foreignKeyName: 'branch_item_stock_item_id_business_id_fkey'
+            columns: ['item_id', 'business_id']
+            isOneToOne: false
+            referencedRelation: 'items'
+            referencedColumns: ['id', 'business_id']
+          },
+        ]
+      }
+      branch_supply_stock: {
+        Row: {
+          branch_id: string
+          business_id: string
+          low_stock_level: number | null
+          quantity: number
+          supply_id: string
+        }
+        Insert: {
+          branch_id: string
+          business_id: string
+          low_stock_level?: number | null
+          quantity?: number
+          supply_id: string
+        }
+        Update: {
+          branch_id?: string
+          business_id?: string
+          low_stock_level?: number | null
+          quantity?: number
+          supply_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'branch_supply_stock_branch_id_business_id_fkey'
+            columns: ['branch_id', 'business_id']
+            isOneToOne: false
+            referencedRelation: 'branches'
+            referencedColumns: ['id', 'business_id']
+          },
+          {
+            foreignKeyName: 'branch_supply_stock_supply_id_business_id_fkey'
+            columns: ['supply_id', 'business_id']
+            isOneToOne: false
+            referencedRelation: 'supplies'
+            referencedColumns: ['id', 'business_id']
+          },
+        ]
+      }
+      branches: {
+        Row: {
+          active: boolean
+          address: string | null
+          business_id: string
+          code: string
+          created_at: string
+          deactivated_at: string | null
+          id: string
+          is_default: boolean
+          name: string
+          name_lower: string | null
+          phone: string | null
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          address?: string | null
+          business_id: string
+          code: string
+          created_at?: string
+          deactivated_at?: string | null
+          id?: string
+          is_default?: boolean
+          name: string
+          name_lower?: string | null
+          phone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          address?: string | null
+          business_id?: string
+          code?: string
+          created_at?: string
+          deactivated_at?: string | null
+          id?: string
+          is_default?: boolean
+          name?: string
+          name_lower?: string | null
+          phone?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'branches_business_id_fkey'
+            columns: ['business_id']
+            isOneToOne: false
+            referencedRelation: 'businesses'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       businesses: {
         Row: {
           address: string | null
+          branches_enabled: boolean
           business_code: string
           created_at: string
           currency_code: string
           default_low_stock_level: number
           id: string
           logo_path: string | null
+          max_branches: number
           name: string
           order_counter: number
           owner_id: string | null
@@ -89,12 +281,14 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          branches_enabled?: boolean
           business_code: string
           created_at?: string
           currency_code?: string
           default_low_stock_level?: number
           id?: string
           logo_path?: string | null
+          max_branches?: number
           name: string
           order_counter?: number
           owner_id?: string | null
@@ -114,12 +308,14 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          branches_enabled?: boolean
           business_code?: string
           created_at?: string
           currency_code?: string
           default_low_stock_level?: number
           id?: string
           logo_path?: string | null
+          max_branches?: number
           name?: string
           order_counter?: number
           owner_id?: string | null
@@ -141,6 +337,7 @@ export type Database = {
       }
       daily_summaries: {
         Row: {
+          branch_id: string
           business_id: string
           by_payment_method: Json
           date_key: string
@@ -150,6 +347,7 @@ export type Database = {
           voided_total: number
         }
         Insert: {
+          branch_id?: string
           business_id: string
           by_payment_method?: Json
           date_key: string
@@ -159,6 +357,7 @@ export type Database = {
           voided_total?: number
         }
         Update: {
+          branch_id?: string
           business_id?: string
           by_payment_method?: Json
           date_key?: string
@@ -218,6 +417,7 @@ export type Database = {
       }
       held_orders: {
         Row: {
+          branch_id: string
           business_id: string
           created_at: string
           customer_name: string | null
@@ -229,6 +429,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          branch_id?: string
           business_id: string
           created_at?: string
           customer_name?: string | null
@@ -240,6 +441,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          branch_id?: string
           business_id?: string
           created_at?: string
           customer_name?: string | null
@@ -434,6 +636,7 @@ export type Database = {
       }
       orders: {
         Row: {
+          branch_id: string
           business_id: string
           client_order_id: string
           created_at: string
@@ -461,6 +664,7 @@ export type Database = {
           voided_by_name: string | null
         }
         Insert: {
+          branch_id?: string
           business_id: string
           client_order_id: string
           created_at?: string
@@ -488,6 +692,7 @@ export type Database = {
           voided_by_name?: string | null
         }
         Update: {
+          branch_id?: string
           business_id?: string
           client_order_id?: string
           created_at?: string
@@ -588,6 +793,7 @@ export type Database = {
       }
       restocks: {
         Row: {
+          branch_id: string
           business_id: string
           client_id: string
           created_at: string
@@ -599,6 +805,7 @@ export type Database = {
           supplier: string | null
         }
         Insert: {
+          branch_id?: string
           business_id: string
           client_id: string
           created_at?: string
@@ -610,6 +817,7 @@ export type Database = {
           supplier?: string | null
         }
         Update: {
+          branch_id?: string
           business_id?: string
           client_id?: string
           created_at?: string
@@ -673,6 +881,7 @@ export type Database = {
       }
       stock_movements: {
         Row: {
+          branch_id: string
           business_id: string
           created_at: string
           created_by: string | null
@@ -696,6 +905,7 @@ export type Database = {
           unit_cost: number | null
         }
         Insert: {
+          branch_id?: string
           business_id: string
           created_at?: string
           created_by?: string | null
@@ -719,6 +929,7 @@ export type Database = {
           unit_cost?: number | null
         }
         Update: {
+          branch_id?: string
           business_id?: string
           created_at?: string
           created_by?: string | null
@@ -855,6 +1066,7 @@ export type Database = {
     Functions: {
       adjust_stock: {
         Args: {
+          p_branch_id?: string
           p_counted_quantity: number
           p_expected_quantity: number
           p_item_id: string
@@ -926,6 +1138,10 @@ export type Database = {
         Args: { p_actor_id: string; p_code_id: string }
         Returns: undefined
       }
+      admin_set_branch_limits: {
+        Args: { p_business_id: string; p_enabled: boolean; p_max_branches: number }
+        Returns: undefined
+      }
       admin_set_business_status: {
         Args: {
           p_actor_id: string
@@ -938,8 +1154,19 @@ export type Database = {
       archive_item: { Args: { p_item_id: string }; Returns: undefined }
       archive_supply: { Args: { p_supply_id: string }; Returns: undefined }
       business_code_available: { Args: { p_code: string }; Returns: boolean }
+      create_branch: {
+        Args: {
+          p_address: string
+          p_branch_id: string
+          p_code: string
+          p_name: string
+          p_phone: string
+        }
+        Returns: string
+      }
       create_offline_order: {
         Args: {
+          p_branch_id?: string
           p_client_order_id: string
           p_customer_name: string
           p_customer_phone: string
@@ -954,6 +1181,7 @@ export type Database = {
       }
       create_order: {
         Args: {
+          p_branch_id?: string
           p_client_order_id: string
           p_customer_name: string
           p_customer_phone: string
@@ -981,7 +1209,7 @@ export type Database = {
       }
       get_actor: { Args: { p_user_id: string }; Returns: Json }
       get_session_state: { Args: { p_record_login?: boolean }; Returns: Json }
-      owner_dashboard: { Args: never; Returns: Json }
+      owner_dashboard: { Args: { p_branch_id?: string }; Returns: Json }
       owner_precheck: { Args: { p_owner_id: string }; Returns: string }
       rate_limit_hit: {
         Args: { p_key: string; p_max: number; p_window_seconds: number }
@@ -989,6 +1217,7 @@ export type Database = {
       }
       record_restock: {
         Args: {
+          p_branch_id?: string
           p_client_id: string
           p_lines: Json
           p_note: string
@@ -1013,9 +1242,13 @@ export type Database = {
       }
       restore_item: { Args: { p_item_id: string }; Returns: undefined }
       restore_supply: { Args: { p_supply_id: string }; Returns: undefined }
-      sales_report: { Args: { p_from: string; p_to: string }; Returns: Json }
+      sales_report: {
+        Args: { p_branch_id?: string; p_from: string; p_to: string }
+        Returns: Json
+      }
       save_held_order: {
         Args: {
+          p_branch_id?: string
           p_customer_name: string
           p_customer_phone: string
           p_held_order_id: string
@@ -1024,10 +1257,15 @@ export type Database = {
         }
         Returns: string
       }
+      set_branch_active: {
+        Args: { p_active: boolean; p_branch_id: string }
+        Returns: undefined
+      }
       set_business_logo: {
         Args: { p_logo_path: string; p_owner_id: string }
         Returns: string
       }
+      set_default_branch: { Args: { p_branch_id: string }; Returns: undefined }
       set_staff_active: {
         Args: { p_active: boolean; p_staff_id: string }
         Returns: undefined
@@ -1038,6 +1276,16 @@ export type Database = {
       }
       staff_reset_precheck: {
         Args: { p_owner_id: string; p_staff_id: string }
+        Returns: undefined
+      }
+      update_branch: {
+        Args: {
+          p_address: string
+          p_branch_id: string
+          p_code: string
+          p_name: string
+          p_phone: string
+        }
         Returns: undefined
       }
       update_business_settings: {
@@ -1057,6 +1305,7 @@ export type Database = {
       }
       upsert_item: {
         Args: {
+          p_branch_id?: string
           p_category: string
           p_cost_price: number
           p_item_id: string
@@ -1072,6 +1321,7 @@ export type Database = {
       }
       upsert_supply: {
         Args: {
+          p_branch_id?: string
           p_cost_price: number
           p_low_stock_level: number
           p_name: string

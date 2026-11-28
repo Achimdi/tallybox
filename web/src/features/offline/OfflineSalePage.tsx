@@ -85,10 +85,11 @@ export default function OfflineSalePage() {
 
       {settings ? (
         <ReceiptActionsFor
-          receipt={buildReceipt(order, {
-            ...settings,
-            logoUrl: offline.snapshot?.logoDataUrl ?? null,
-          })}
+          receipt={buildReceipt(
+            order,
+            { ...settings, logoUrl: offline.snapshot?.logoDataUrl ?? null },
+            offline.snapshot?.branches ?? [],
+          )}
           currencyCode={currency}
         />
       ) : (

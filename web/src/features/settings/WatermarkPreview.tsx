@@ -24,6 +24,7 @@ export function WatermarkPreview({
   const money = (minor: number) => formatMoney(minor, currencyCode)
   const receipt: ReceiptData = {
     businessName: businessName.trim() || 'Your business',
+    branchName: null,
     address: null,
     phone: null,
     logoUrl,

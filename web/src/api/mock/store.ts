@@ -16,7 +16,7 @@ import type { OfflineFlag } from '@/domain/offline'
 
 export const STORAGE_KEY = 'tb.demo.v1'
 // Bump when the shape changes: older demo data in a browser is then replaced by the new seed.
-const VERSION = 4
+const VERSION = 5
 
 export interface MockBusiness {
   id: string
@@ -43,6 +43,38 @@ export interface MockBusiness {
   logoUrl: string | null
   /** Missing in demo data saved before watermarks existed: the Tallybox default. */
   watermark?: WatermarkSettings
+  /** More than one branch: switched on by the developer, up to maxBranches open. */
+  branchesEnabled: boolean
+  maxBranches: number
+}
+
+/** A location of a business. Closed, never deleted. */
+export interface MockBranch {
+  id: string
+  businessId: string
+  name: string
+  code: string
+  address: string | null
+  phone: string | null
+  /** Exactly one per business, always open. */
+  isDefault: boolean
+  active: boolean
+  createdAt: string
+}
+
+/**
+ * Stock of one item (or one supply) at one branch: the only place quantities
+ * live. A missing row means 0.
+ */
+export interface MockBranchStock {
+  branchId: string
+  businessId: string
+  /** Exactly one of itemId and supplyId is set. */
+  itemId: string | null
+  supplyId: string | null
+  quantity: number
+  /** This branch's own low-stock level. Null: the item's (or supply's). */
+  lowStockLevel: number | null
 }
 
 export interface MockUser {
@@ -85,13 +117,17 @@ export interface MockItem {
   category: string | null
   unit: string | null
   price: number
-  /** Count this item's own stock. When false, quantity is kept but not used. */
+  /** Count this item's own stock. When false, its branch stock is kept but not used. */
   tracksOwnStock: boolean
-  quantity: number
   lowStockLevel: number
   active: boolean
   createdAt: string
   updatedAt: string
+}
+
+/** An item as the seed builds it: with the stock it ends with, then placed at the main branch. */
+export interface SeedItem extends MockItem {
+  quantity: number
 }
 
 /** A shared supply: packaging or materials used by several items (bottles, caps…). */
@@ -100,11 +136,14 @@ export interface MockSupply {
   businessId: string
   name: string
   unit: string | null
-  quantity: number
   lowStockLevel: number
   active: boolean
   createdAt: string
   updatedAt: string
+}
+
+export interface SeedSupply extends MockSupply {
+  quantity: number
 }
 
 /** Kept apart, like item costs: only owners may read them. */
@@ -147,6 +186,7 @@ export type { MovementType }
 export interface MockStockMovement {
   id: string
   businessId: string
+  branchId: string
   /** Exactly one of itemId and supplyId is set. */
   itemId: string | null
   supplyId: string | null
@@ -182,6 +222,7 @@ export interface MockOrderLine {
 export interface MockOrder {
   id: string
   businessId: string
+  branchId: string
   orderNumber: number
   clientOrderId: string
   staffId: string
@@ -212,6 +253,7 @@ export interface MockOrder {
 export interface MockHeldOrder {
   id: string
   businessId: string
+  branchId: string
   staffId: string
   staffName: string
   customerName: string | null
@@ -226,6 +268,7 @@ export interface MockHeldOrder {
 export interface MockRestock {
   id: string
   businessId: string
+  branchId: string
   clientId: string
   supplier: string | null
   note: string | null
@@ -238,6 +281,8 @@ export interface MockRestock {
 export interface MockDb {
   version: typeof VERSION
   businesses: MockBusiness[]
+  branches: MockBranch[]
+  branchStock: MockBranchStock[]
   users: MockUser[]
   activationCodes: MockActivationCode[]
   items: MockItem[]

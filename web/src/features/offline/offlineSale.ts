@@ -14,6 +14,8 @@ export function offlineInputFromCart(input: {
   customerName: string
   customerPhone: string
   note: string
+  /** Where it is sold: kept with the sale, so it is recorded there whatever happens later. */
+  branchId: string | null
 }): OfflineOrderInput | null {
   const lines = []
   for (const line of input.lines) {
@@ -36,6 +38,7 @@ export function offlineInputFromCart(input: {
     customerName: input.customerName,
     customerPhone: input.customerPhone,
     note: input.note,
+    branchId: input.branchId,
   }
 }
 
@@ -57,6 +60,8 @@ export function orderFromPending(
   return {
     id: sent?.orderId ?? input.clientOrderId,
     orderNumber: sent?.orderNumber ?? 0,
+    // Sales kept from before branches have none: they belong to the main branch.
+    branchId: input.branchId ?? '',
     status: 'completed',
     staffId: '',
     staffName: sale.staffName,

@@ -42,12 +42,14 @@ interface CartPanelProps {
   items: readonly Item[]
   /** Shared supplies, to check items that use them. */
   supplies: readonly Supply[]
+  /** Where it is sold (null: the main branch). Kept with a sale made offline. */
+  branchId: string | null
   /** Called after confirming or holding, for example to close the cart sheet. */
   onDone?: () => void
 }
 
 /** The cart, the payment details, and the Hold and Confirm buttons. */
-export function CartPanel({ items, supplies, onDone }: CartPanelProps) {
+export function CartPanel({ items, supplies, branchId, onDone }: CartPanelProps) {
   const user = useSessionUser()
   const currency = user.currencyCode ?? 'NGN'
   const navigate = useNavigate()
@@ -97,6 +99,7 @@ export function CartPanel({ items, supplies, onDone }: CartPanelProps) {
       customerName: cart.customerName,
       customerPhone: cart.customerPhone,
       note: cart.note,
+      branchId,
     })
     const kept =
       input !== null &&
@@ -136,6 +139,7 @@ export function CartPanel({ items, supplies, onDone }: CartPanelProps) {
         customerPhone: cart.customerPhone,
         note: cart.note,
         heldOrderId: cart.heldOrderId,
+        branchId,
       })
       setConfirming(false)
       clear()
@@ -163,6 +167,7 @@ export function CartPanel({ items, supplies, onDone }: CartPanelProps) {
         customerName: cart.customerName,
         customerPhone: cart.customerPhone,
         note: cart.note,
+        branchId,
       })
       clear()
       onDone?.()

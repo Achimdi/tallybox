@@ -7,6 +7,7 @@ import { Button } from '@/components/Button'
 import { FilterChips } from '@/components/FilterChips'
 import { Skeleton } from '@/components/Skeleton'
 import { useToast } from '@/components/toast-context'
+import { useBranches } from '@/features/branches/api'
 import { useBusinessSettings } from '@/features/business/api'
 import { logger } from '@/lib/logger'
 import { readStored, writeStored } from '@/lib/storage'
@@ -35,6 +36,9 @@ const ICONS = { share: Share2, download_pdf: FileDown, download_image: ImageDown
  */
 export function ReceiptActions({ order }: { order: Order }) {
   const settings = useBusinessSettings()
+  // The branch is printed only for a business with more than one; until the
+  // list loads (or if it can't), the receipt is made without it.
+  const branches = useBranches()
   if (settings.isPending) {
     return (
       <div role="status" className="flex flex-col gap-3">
@@ -58,7 +62,7 @@ export function ReceiptActions({ order }: { order: Order }) {
   }
   return (
     <Actions
-      receipt={buildReceipt(order, settings.data)}
+      receipt={buildReceipt(order, settings.data, branches.data ?? [])}
       currencyCode={settings.data.currencyCode}
     />
   )

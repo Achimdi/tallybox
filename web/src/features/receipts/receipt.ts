@@ -1,4 +1,4 @@
-import type { BusinessSettings, Order } from '@/api/types'
+import type { Branch, BusinessSettings, Order } from '@/api/types'
 import { formatOrderNumber, paymentMethodLabel } from '@/domain/orders'
 import { receiptWatermark, type ReceiptWatermark } from '@/domain/receiptWatermark'
 import { formatDateTime } from '@/lib/dates'
@@ -12,6 +12,9 @@ import { formatMoney } from '@/lib/money'
  */
 export interface ReceiptData {
   businessName: string
+  /** The branch it was sold at, for a business with more than one. */
+  branchName: string | null
+  /** The branch's own address and phone when it has them, else the business's. */
   address: string | null
   phone: string | null
   logoUrl: string | null
@@ -35,12 +38,20 @@ export interface ReceiptData {
   watermark: ReceiptWatermark | null
 }
 
-export function buildReceipt(order: Order, settings: BusinessSettings): ReceiptData {
+export function buildReceipt(
+  order: Order,
+  settings: BusinessSettings,
+  branches: readonly Branch[] = [],
+): ReceiptData {
   const money = (minor: number) => formatMoney(minor, settings.currencyCode)
+  // A business with one branch prints exactly what it always did.
+  const branch =
+    branches.length > 1 ? (branches.find((entry) => entry.id === order.branchId) ?? null) : null
   return {
     businessName: settings.name,
-    address: settings.address,
-    phone: settings.phone,
+    branchName: branch?.name ?? null,
+    address: branch?.address ?? settings.address,
+    phone: branch?.phone ?? settings.phone,
     logoUrl: settings.logoUrl,
     footer: settings.receiptFooter,
     orderNumber:

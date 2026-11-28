@@ -7,9 +7,15 @@ import { createSalesSeed } from './seedSales'
 import {
   MOCK_DB_VERSION,
   type MockActivationCode,
+  type MockBranch,
+  type MockBranchStock,
   type MockBusiness,
   type MockDb,
+  type MockItem,
+  type MockSupply,
   type MockUser,
+  type SeedItem,
+  type SeedSupply,
 } from './store'
 
 /**
@@ -19,6 +25,39 @@ import {
  * Sunrise Pharmacy has the full catalogue and a week of trading (seedSales.ts).
  * Green Leaf Restaurant's drinks share bottles and caps (seedDrinks.ts).
  */
+
+/** Each demo business's main branch. */
+export const mainBranchId = (businessId: string) => `branch-${businessId}-main`
+
+/** Quantities live only in branch stock: the seed's end stock goes to the main branch. */
+function placeAtMainBranch(
+  items: readonly SeedItem[],
+  supplies: readonly SeedSupply[],
+): { items: MockItem[]; supplies: MockSupply[]; branchStock: MockBranchStock[] } {
+  const branchStock: MockBranchStock[] = [
+    ...items.map((item) => ({
+      branchId: mainBranchId(item.businessId),
+      businessId: item.businessId,
+      itemId: item.id,
+      supplyId: null,
+      quantity: item.quantity,
+      lowStockLevel: null,
+    })),
+    ...supplies.map((supply) => ({
+      branchId: mainBranchId(supply.businessId),
+      businessId: supply.businessId,
+      itemId: null,
+      supplyId: supply.id,
+      quantity: supply.quantity,
+      lowStockLevel: null,
+    })),
+  ]
+  return {
+    items: items.map(({ quantity: _quantity, ...item }) => item),
+    supplies: supplies.map(({ quantity: _quantity, ...supply }) => supply),
+    branchStock,
+  }
+}
 
 /** One password for every demo account. Shown on the login pages in demo mode. */
 export const DEMO_PASSWORD = 'demo1234'
@@ -126,6 +165,8 @@ export async function createSeed(now: Date = new Date()): Promise<MockDb> {
     receiptFooter: null,
     defaultLowStockLevel: 5,
     logoUrl: null,
+    branchesEnabled: false,
+    maxBranches: 1,
     ...fields,
   })
 
@@ -349,6 +390,7 @@ export async function createSeed(now: Date = new Date()): Promise<MockDb> {
   const sales = createSalesSeed({
     now,
     businessId: sunrise.id,
+    branchId: mainBranchId(sunrise.id),
     timezone: sunrise.timezone,
     ownerId: DEMO_IDS.sunriseOwner,
     ownerName: 'Amaka Okoro',
@@ -365,20 +407,36 @@ export async function createSeed(now: Date = new Date()): Promise<MockDb> {
   const drinks = createDrinksSeed({
     now,
     businessId: greenLeaf.id,
+    branchId: mainBranchId(greenLeaf.id),
     timezone: greenLeaf.timezone,
     owner: { id: DEMO_IDS.greenLeafOwner, name: 'Ngozi Udo' },
     staff: { id: DEMO_IDS.greenLeafStaff, name: 'Tobi Ade' },
   })
   greenLeaf.orderCounter = drinks.orderCounter
 
+  const branches: MockBranch[] = businesses.map((entry) => ({
+    id: mainBranchId(entry.id),
+    businessId: entry.id,
+    name: 'Main branch',
+    code: 'main',
+    address: null,
+    phone: null,
+    isDefault: true,
+    active: true,
+    createdAt: entry.createdAt,
+  }))
+  const stock = placeAtMainBranch([...sales.items, ...drinks.items], drinks.supplies)
+
   return {
     version: MOCK_DB_VERSION,
     businesses,
+    branches,
+    branchStock: stock.branchStock,
     users,
     activationCodes,
-    items: [...sales.items, ...drinks.items],
+    items: stock.items,
     itemCosts: [...sales.itemCosts, ...drinks.itemCosts],
-    supplies: drinks.supplies,
+    supplies: stock.supplies,
     supplyCosts: drinks.supplyCosts,
     itemSupplies: drinks.itemSupplies,
     stockModeChanges: [],

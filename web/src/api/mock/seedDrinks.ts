@@ -1,13 +1,13 @@
 import { dateKey } from '@/lib/dates'
 import type { PaymentMethod } from '@/domain/orders'
 import type {
-  MockItem,
   MockItemCost,
   MockItemSupply,
   MockOrder,
   MockStockMovement,
-  MockSupply,
   MockSupplyCost,
+  SeedItem,
+  SeedSupply,
 } from './store'
 
 const DAY_MS = 86_400_000
@@ -15,15 +15,17 @@ const DAY_MS = 86_400_000
 interface DrinksSeedInput {
   now: Date
   businessId: string
+  /** The main branch: everything here happened there. */
+  branchId: string
   timezone: string
   owner: { id: string; name: string }
   staff: { id: string; name: string }
 }
 
 export interface DrinksSeed {
-  items: MockItem[]
+  items: SeedItem[]
   itemCosts: MockItemCost[]
-  supplies: MockSupply[]
+  supplies: SeedSupply[]
   supplyCosts: MockSupplyCost[]
   itemSupplies: MockItemSupply[]
   stockMovements: MockStockMovement[]
@@ -38,14 +40,14 @@ export interface DrinksSeed {
  * Every quantity equals the sum of its ledger, as in a real business.
  */
 export function createDrinksSeed(input: DrinksSeedInput): DrinksSeed {
-  const { now, businessId, timezone, owner, staff } = input
+  const { now, businessId, branchId, timezone, owner, staff } = input
   const nowMs = now.getTime()
   const iso = (ms: number) => new Date(ms).toISOString()
   const openedAt = nowMs - 3 * DAY_MS
   let counter = 0
   const id = (prefix: string) => `${prefix}-${businessId}-${(counter += 1)}`
 
-  const supply = (key: string, name: string, unit: string, low: number): MockSupply => ({
+  const supply = (key: string, name: string, unit: string, low: number): SeedSupply => ({
     id: `supply-${businessId}-${key}`,
     businessId,
     name,
@@ -67,7 +69,7 @@ export function createDrinksSeed(input: DrinksSeedInput): DrinksSeed {
     price: number,
     tracksOwnStock: boolean,
     lowStockLevel = 10,
-  ): MockItem => ({
+  ): SeedItem => ({
     id: `item-${businessId}-${key}`,
     businessId,
     name,
@@ -94,11 +96,11 @@ export function createDrinksSeed(input: DrinksSeedInput): DrinksSeed {
     { itemId: drink.id, supplyId: bottle.id, businessId, unitsPerSale: 1 },
     { itemId: drink.id, supplyId: cap.id, businessId, unitsPerSale: 1 },
   ])
-  const usesOf = (target: MockItem) => itemSupplies.filter((use) => use.itemId === target.id)
+  const usesOf = (target: SeedItem) => itemSupplies.filter((use) => use.itemId === target.id)
 
   const stockMovements: MockStockMovement[] = []
   const move = (
-    target: { kind: 'item'; record: MockItem } | { kind: 'supply'; record: MockSupply },
+    target: { kind: 'item'; record: SeedItem } | { kind: 'supply'; record: SeedSupply },
     type: MockStockMovement['type'],
     delta: number,
     at: number,
@@ -110,6 +112,7 @@ export function createDrinksSeed(input: DrinksSeedInput): DrinksSeed {
     stockMovements.push({
       id: id('move'),
       businessId,
+      branchId,
       itemId: target.kind === 'item' ? target.record.id : null,
       supplyId: target.kind === 'supply' ? target.record.id : null,
       itemName: target.record.name,
@@ -145,7 +148,7 @@ export function createDrinksSeed(input: DrinksSeedInput): DrinksSeed {
     at: number,
     by: { id: string; name: string },
     paymentMethod: PaymentMethod,
-    cart: [MockItem, number][],
+    cart: [SeedItem, number][],
   ) => {
     const orderId = id('order')
     const lines = cart.map(([sold, quantity]) => ({
@@ -170,6 +173,7 @@ export function createDrinksSeed(input: DrinksSeedInput): DrinksSeed {
     orders.push({
       id: orderId,
       businessId,
+      branchId,
       orderNumber: orders.length + 1,
       clientOrderId: id('client-order'),
       staffId: by.id,

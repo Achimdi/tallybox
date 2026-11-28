@@ -148,6 +148,30 @@ const USER_MESSAGES = {
     title: 'Not enough stock',
     description: 'Lower the quantity or remove the item, then try again.',
   },
+  branch_inactive: {
+    title: 'This branch is closed',
+    description: 'Choose an open branch, or ask the owner to open this one again.',
+  },
+  branches_not_enabled: {
+    title: "More branches aren't switched on",
+    description: `Ask Tallybox support to switch on branches for your business: ${SUPPORT_EMAIL}`,
+  },
+  branch_limit: {
+    title: 'No more branches can be open',
+    description: `Close a branch first, or ask Tallybox support for a higher limit: ${SUPPORT_EMAIL}`,
+  },
+  branch_is_default: {
+    title: "The main branch can't be closed",
+    description: 'Make another branch the main branch first, then close this one.',
+  },
+  branch_name_taken: {
+    title: 'A branch with that name already exists',
+    description: 'Use a different name (it may be a closed branch).',
+  },
+  branch_code_taken: {
+    title: 'A branch with that code already exists',
+    description: 'Use a different short code (it may be a closed branch).',
+  },
   config_missing: {
     title: "Tallybox isn't set up yet",
     description: 'The app is missing its connection settings. Contact support.',
