@@ -106,7 +106,7 @@ test('reports show figures and export a CSV and a PDF summary', async ({ page })
   expect(content.charCodeAt(0)).toBe(0xfeff)
   const rows = content.slice(1).trimEnd().split('\r\n')
   expect(rows[0]).toBe(
-    'Order,Date,Time,Status,Taken by,Payment method,Payment reference,Customer,Item,Quantity,Unit price,Line total,Order total,Void reason',
+    'Order,Branch,Date,Time,Status,Taken by,Payment method,Payment reference,Customer,Item,Quantity,Unit price,Line total,Order total,Void reason',
   )
   expect(rows.length).toBeGreaterThan(5)
 
@@ -144,6 +144,9 @@ test('the owner screens pass automated accessibility checks', async ({ page }) =
     ['/owner/staff', 'Business code'],
     ['/owner/settings', 'Time zone'],
     ['/owner/more', 'Business settings'],
+    ['/owner/branches', 'open branches'],
+    ['/owner/branches/branch-biz-sunrise-lekki', 'Sales today'],
+    ['/owner/branches/new', 'Short code'],
   ] as const) {
     await page.goto(path)
     await page.getByText(ready).first().waitFor()

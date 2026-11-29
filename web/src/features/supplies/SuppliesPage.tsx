@@ -11,6 +11,8 @@ import { StatusChip } from '@/components/StatusChip'
 import { joinNames } from '@/domain/supplies'
 import { stockStatus } from '@/lib/stock'
 import { useSupplies } from './api'
+import { BranchPicker } from '@/features/branches/BranchPicker'
+import { useBranchChoice } from '@/features/branches/selection'
 
 type View = 'in_use' | 'low' | 'archived'
 
@@ -40,7 +42,8 @@ export function SupplyStock({
  * bottles for every drink. Selling one of those items uses some of each.
  */
 export default function SuppliesPage() {
-  const supplies = useSupplies()
+  const choice = useBranchChoice()
+  const supplies = useSupplies(choice.stockBranchId, { enabled: !choice.loading })
   const [view, setView] = useState<View>('in_use')
   const all = supplies.data ?? []
   const low = (supply: Supply) => supply.active && supply.quantity <= supply.lowStockLevel
@@ -140,6 +143,7 @@ export default function SuppliesPage() {
           </ButtonLink>
         </div>
       </header>
+      <BranchPicker mode="stock" hint="Stock shown is this branch's." />
       {all.length > 0 ? (
         <FilterChips label="Show" options={views} value={view} onChange={setView} />
       ) : null}

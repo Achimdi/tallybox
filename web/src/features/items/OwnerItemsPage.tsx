@@ -12,6 +12,8 @@ import { StatusChip } from '@/components/StatusChip'
 import { useSessionUser } from '@/features/auth/session'
 import { StockLabel } from './StockLabel'
 import { categoriesOf, matchesSearch, useItems } from './api'
+import { BranchPicker } from '@/features/branches/BranchPicker'
+import { useBranchChoice } from '@/features/branches/selection'
 
 type View = 'on_sale' | 'low' | 'archived'
 const ALL = '__all__'
@@ -30,7 +32,8 @@ function isLow(item: Item): boolean {
 export default function OwnerItemsPage() {
   const user = useSessionUser()
   const currency = user.currencyCode ?? 'NGN'
-  const items = useItems()
+  const choice = useBranchChoice()
+  const items = useItems(choice.stockBranchId, { enabled: !choice.loading })
   const [search, setSearch] = useState('')
   const [view, setView] = useState<View>('on_sale')
   const [category, setCategory] = useState(ALL)
@@ -92,6 +95,7 @@ export default function OwnerItemsPage() {
           </ButtonLink>
         </div>
       </header>
+      <BranchPicker mode="stock" hint="Stock shown is this branch's." />
 
       <SearchBar
         value={search}

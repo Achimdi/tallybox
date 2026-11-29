@@ -13,6 +13,8 @@ import { EmptyState, ErrorState } from '@/components/states'
 import { cartCount } from '@/domain/orders'
 import { useSessionUser } from '@/features/auth/session'
 import { categoriesOf, matchesSearch } from '@/features/items/api'
+import { BranchPicker } from '@/features/branches/BranchPicker'
+import { branchNameOf, useBranchChoice } from '@/features/branches/selection'
 import { useSellingData } from '@/features/offline/useSellingData'
 import { formatDateTime } from '@/lib/dates'
 import { useMediaQuery, WIDE_SCREEN } from '@/lib/useMediaQuery'
@@ -35,8 +37,9 @@ const ALL = '__all__'
 export default function NewOrderPage() {
   const user = useSessionUser()
   const currency = user.currencyCode ?? 'NGN'
-  // Live items when online; this phone's saved copy when offline.
-  const selling = useSellingData()
+  // Live items when online, at the branch being worked in; this phone's saved copy when offline.
+  const choice = useBranchChoice()
+  const selling = useSellingData(choice.workBranchId, { enabled: !choice.loading })
   const { cart, add } = useCart(user.id)
   const wide = useMediaQuery(WIDE_SCREEN)
   const [search, setSearch] = useState('')
@@ -182,9 +185,15 @@ export default function NewOrderPage() {
         {selling.status === 'ready' && selling.fromSnapshot ? (
           <Banner
             tone="info"
-            title="Selling offline"
+            title={
+              choice.multi && selling.branchId
+                ? `Selling offline at ${branchNameOf({ multi: true, branches: selling.branches }, selling.branchId)}`
+                : 'Selling offline'
+            }
             description={`From this phone's copy of your items${selling.savedAt ? `, saved ${formatDateTime(new Date(selling.savedAt), user.timezone ?? 'UTC')}` : ''}. Sales are kept here and sent when you're back online.`}
           />
+        ) : online ? (
+          <BranchPicker mode="work" label="Selling at" />
         ) : null}
         <SearchBar
           value={search}

@@ -24,8 +24,15 @@ const HEADER = [
  * One row per item sold, with the order's details repeated, so the file can be
  * filtered and summed in a spreadsheet. Amounts are plain decimals in the
  * business's currency. Customer phone numbers are left out on purpose.
+ * With branch names (a business with more than one branch), a Branch column
+ * follows the order number.
  */
-export function ordersCsv(orders: readonly Order[], currency: string, timeZone: string): string {
+export function ordersCsv(
+  orders: readonly Order[],
+  currency: string,
+  timeZone: string,
+  branchNames: Readonly<Record<string, string>> | null = null,
+): string {
   const digits = minorUnitDigits(currency)
   const time = new Intl.DateTimeFormat('en-GB', {
     timeZone,
@@ -36,6 +43,7 @@ export function ordersCsv(orders: readonly Order[], currency: string, timeZone: 
   const rows = orders.flatMap((order) =>
     order.lines.map((line) => [
       formatOrderNumber(order.orderNumber),
+      ...(branchNames ? [branchNames[order.branchId] ?? ''] : []),
       order.dateKey,
       time.format(new Date(order.createdAt)),
       order.status === 'voided' ? 'Voided' : 'Completed',
@@ -51,9 +59,12 @@ export function ordersCsv(orders: readonly Order[], currency: string, timeZone: 
       order.voidReason,
     ]),
   )
-  return toCsv(HEADER, rows)
+  const header = branchNames ? [HEADER[0], 'Branch', ...HEADER.slice(1)] : HEADER
+  return toCsv(header, rows)
 }
 
-export function csvFileName(from: string, to: string): string {
-  return from === to ? `tallybox-orders-${from}.csv` : `tallybox-orders-${from}-to-${to}.csv`
+/** "tallybox-orders-2026-11-01-to-2026-11-30.csv", with the branch code for one branch. */
+export function csvFileName(from: string, to: string, branchCode: string | null = null): string {
+  const name = branchCode ? `tallybox-orders-${branchCode}` : 'tallybox-orders'
+  return from === to ? `${name}-${from}.csv` : `${name}-${from}-to-${to}.csv`
 }

@@ -3,6 +3,7 @@ import { hashActivationCode } from '@/domain/activationCodes'
 import type { DemoAccount } from '../types'
 import { hashPassword } from './passwords'
 import { createDrinksSeed } from './seedDrinks'
+import { createLekkiSeed } from './seedLekki'
 import { createSalesSeed } from './seedSales'
 import {
   MOCK_DB_VERSION,
@@ -196,6 +197,8 @@ export async function createSeed(now: Date = new Date()): Promise<MockDb> {
       address: '12 Example Street, Lagos',
       receiptFooter: 'Thank you for shopping with us. Goods sold in good condition.',
       createdAt: at(-85),
+      branchesEnabled: true,
+      maxBranches: 3,
     }),
     business({
       id: DEMO_IDS.corner,
@@ -426,12 +429,23 @@ export async function createSeed(now: Date = new Date()): Promise<MockDb> {
     createdAt: entry.createdAt,
   }))
   const stock = placeAtMainBranch([...sales.items, ...drinks.items], drinks.supplies)
+  const lekki = createLekkiSeed({
+    now,
+    businessId: sunrise.id,
+    timezone: sunrise.timezone,
+    orderCounter: sunrise.orderCounter,
+    items: stock.items.filter((item) => item.businessId === sunrise.id),
+    owner: { id: DEMO_IDS.sunriseOwner, name: 'Amaka Okoro' },
+    staff: { id: DEMO_IDS.bola, name: 'Bola Ade' },
+  })
+  sunrise.orderCounter = lekki.orderCounter
+  branches.push(lekki.branch)
 
   return {
     version: MOCK_DB_VERSION,
     businesses,
     branches,
-    branchStock: stock.branchStock,
+    branchStock: [...stock.branchStock, ...lekki.branchStock],
     users,
     activationCodes,
     items: stock.items,
@@ -440,8 +454,8 @@ export async function createSeed(now: Date = new Date()): Promise<MockDb> {
     supplyCosts: drinks.supplyCosts,
     itemSupplies: drinks.itemSupplies,
     stockModeChanges: [],
-    stockMovements: [...sales.stockMovements, ...drinks.stockMovements],
-    orders: [...sales.orders, ...drinks.orders],
+    stockMovements: [...sales.stockMovements, ...drinks.stockMovements, ...lekki.stockMovements],
+    orders: [...sales.orders, ...drinks.orders, ...lekki.orders],
     heldOrders: sales.heldOrders,
     restocks: sales.restocks,
     rateLimits: {},

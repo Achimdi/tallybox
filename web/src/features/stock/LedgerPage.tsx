@@ -5,6 +5,8 @@ import { SelectField } from '@/components/SelectField'
 import { TextField } from '@/components/TextField'
 import { MOVEMENT_TYPES, type MovementType } from '@/domain/stock'
 import { useSessionUser } from '@/features/auth/session'
+import { BranchPicker } from '@/features/branches/BranchPicker'
+import { branchNameOf, useBranchChoice } from '@/features/branches/selection'
 import { useItems } from '@/features/items/api'
 import { useStaffList } from '@/features/staff/api'
 import { useSupplies } from '@/features/supplies/api'
@@ -16,6 +18,7 @@ import { MovementList } from './MovementList'
 export default function LedgerPage() {
   const user = useSessionUser()
   const today = dateKey(new Date(), user.timezone ?? 'UTC')
+  const choice = useBranchChoice()
   const items = useItems()
   const supplies = useSupplies()
   const staff = useStaffList()
@@ -27,14 +30,18 @@ export default function LedgerPage() {
   const [to, setTo] = useState(today)
 
   const [targetKind, targetId] = target.split(':') as [string, string | undefined]
-  const movements = useMovements({
-    ...(targetKind === 'item' && targetId ? { itemId: targetId } : {}),
-    ...(targetKind === 'supply' && targetId ? { supplyId: targetId } : {}),
-    ...(type ? { type } : {}),
-    ...(userId ? { userId } : {}),
-    ...(from ? { from } : {}),
-    ...(to ? { to } : {}),
-  })
+  const movements = useMovements(
+    {
+      ...(choice.viewBranchId ? { branchId: choice.viewBranchId } : {}),
+      ...(targetKind === 'item' && targetId ? { itemId: targetId } : {}),
+      ...(targetKind === 'supply' && targetId ? { supplyId: targetId } : {}),
+      ...(type ? { type } : {}),
+      ...(userId ? { userId } : {}),
+      ...(from ? { from } : {}),
+      ...(to ? { to } : {}),
+    },
+    { enabled: !choice.loading },
+  )
 
   const filtered =
     target !== '' || type !== '' || userId !== '' || from !== addDays(today, -6) || to !== today
@@ -48,6 +55,7 @@ export default function LedgerPage() {
           Every change to stock, with who made it. Entries can never be edited or deleted.
         </p>
       </header>
+      <BranchPicker mode="view" />
 
       <section
         aria-label="Filters"
@@ -118,7 +126,14 @@ export default function LedgerPage() {
         ) : null}
       </section>
 
-      <MovementList movements={movements} showItem emptyTitle="No stock changes match" />
+      <MovementList
+        movements={movements}
+        showItem
+        emptyTitle="No stock changes match"
+        {...(choice.multi && !choice.viewBranch
+          ? { branchName: (branchId: string) => branchNameOf(choice, branchId) }
+          : {})}
+      />
     </div>
   )
 }

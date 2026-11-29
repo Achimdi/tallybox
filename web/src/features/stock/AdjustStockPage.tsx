@@ -16,6 +16,8 @@ import {
   STOCK_LIMITS,
   type AdjustReason,
 } from '@/domain/stock'
+import { BranchPicker } from '@/features/branches/BranchPicker'
+import { useBranchChoice } from '@/features/branches/selection'
 import { useItems } from '@/features/items/api'
 import { useSupplies } from '@/features/supplies/api'
 import { AppError, toAppError } from '@/lib/errors'
@@ -30,6 +32,8 @@ interface AdjustTarget {
   quantity: number
   /** Where to go after saving. */
   home: string
+  /** The branch being counted (null: the main branch of a one-branch business). */
+  branchId: string | null
 }
 
 function AdjustForm({ item }: { item: AdjustTarget }) {
@@ -68,6 +72,7 @@ function AdjustForm({ item }: { item: AdjustTarget }) {
         expectedQuantity: expected,
         reason,
         note,
+        branchId: item.branchId,
       })
       setConfirming(false)
       toast({
@@ -176,8 +181,11 @@ function AdjustForm({ item }: { item: AdjustTarget }) {
  */
 export default function AdjustStockPage() {
   const { itemId, supplyId } = useParams()
-  const items = useItems()
-  const supplies = useSupplies()
+  // A count is made at one open branch, against that branch's stock.
+  const choice = useBranchChoice()
+  const branchId = choice.workBranchId
+  const items = useItems(branchId, { enabled: !choice.loading })
+  const supplies = useSupplies(branchId, { enabled: !choice.loading })
   const forSupply = supplyId !== undefined
   const query = forSupply ? supplies : items
   const home = forSupply ? `/owner/supplies/${supplyId}` : `/owner/items/${itemId ?? ''}`
@@ -186,14 +194,28 @@ export default function AdjustStockPage() {
   if (forSupply) {
     const supply = supplies.data?.find((candidate) => candidate.id === supplyId)
     if (supply) {
-      target = { kind: 'supply', id: supply.id, name: supply.name, quantity: supply.quantity, home }
+      target = {
+        kind: 'supply',
+        id: supply.id,
+        name: supply.name,
+        quantity: supply.quantity,
+        home,
+        branchId,
+      }
     }
   } else {
     const item = items.data?.find((candidate) => candidate.id === itemId)
     // Items that don't count their own stock are adjusted through their supplies.
     // Archived stock can still be counted.
     if (item?.tracksOwnStock) {
-      target = { kind: 'item', id: item.id, name: item.name, quantity: item.quantity, home }
+      target = {
+        kind: 'item',
+        id: item.id,
+        name: item.name,
+        quantity: item.quantity,
+        home,
+        branchId,
+      }
     }
   }
 
@@ -204,12 +226,13 @@ export default function AdjustStockPage() {
         <h1 className="text-title-lg text-ink">Adjust stock</h1>
         {target ? <p className="text-body break-words text-ink-muted">{target.name}</p> : null}
       </header>
+      <BranchPicker mode="work" label="Counted at" />
       {query.isPending ? (
         <Skeleton className="h-48 w-full rounded-card" />
       ) : query.isError || !target ? (
         <ErrorState error={query.error ?? new AppError('not_found')} />
       ) : (
-        <AdjustForm key={target.id} item={target} />
+        <AdjustForm key={`${target.id}:${branchId ?? 'main'}`} item={target} />
       )}
     </div>
   )

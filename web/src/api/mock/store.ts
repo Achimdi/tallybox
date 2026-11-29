@@ -16,7 +16,7 @@ import type { OfflineFlag } from '@/domain/offline'
 
 export const STORAGE_KEY = 'tb.demo.v1'
 // Bump when the shape changes: older demo data in a browser is then replaced by the new seed.
-const VERSION = 5
+const VERSION = 6
 
 export interface MockBusiness {
   id: string

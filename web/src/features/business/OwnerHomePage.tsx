@@ -22,6 +22,8 @@ import { ACCESS_GRACE_DAYS, accessEndsSoon, DAY_MS, daysUntilAccessEnds } from '
 import { PAYMENT_METHODS } from '@/domain/orders'
 import { trendAgainst } from '@/domain/reports'
 import { useSessionUser } from '@/features/auth/session'
+import { BranchPicker } from '@/features/branches/BranchPicker'
+import { useBranchChoice } from '@/features/branches/selection'
 import { useItems } from '@/features/items/api'
 import { useStaffList } from '@/features/staff/api'
 import { SUPPORT_EMAIL } from '@/lib/config'
@@ -29,6 +31,7 @@ import { formatDate, formatDateKey } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
 import { stockStatus } from '@/lib/stock'
 import { useDashboard } from './api'
+import { BranchesToday } from './BranchesToday'
 
 function Card({ children }: { children: ReactNode }) {
   return (
@@ -43,8 +46,9 @@ export default function OwnerHomePage() {
   const user = useSessionUser()
   const currency = user.currencyCode ?? 'NGN'
   const timezone = user.timezone ?? 'UTC'
-  const dashboard = useDashboard()
-  const items = useItems()
+  const choice = useBranchChoice()
+  const dashboard = useDashboard(choice.viewBranchId, { enabled: !choice.loading })
+  const items = useItems(choice.stockBranchId, { enabled: !choice.loading })
   const staff = useStaffList()
 
   const daysLeft = daysUntilAccessEnds(user.accessEndsAt, new Date())
@@ -55,11 +59,15 @@ export default function OwnerHomePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-title-lg text-ink">Dashboard</h1>
-        <p className="text-body text-ink-muted">
-          {dashboard.data ? formatDateKey(dashboard.data.today.dateKey) : 'Today'}
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="text-title-lg text-ink">Dashboard</h1>
+          <p className="text-body text-ink-muted">
+            {dashboard.data ? formatDateKey(dashboard.data.today.dateKey) : 'Today'}
+            {choice.multi ? ` · ${choice.viewBranch?.name ?? 'All branches'}` : ''}
+          </p>
+        </div>
+        <BranchPicker mode="view" />
       </header>
 
       {showAccessBanner && endsOn && daysLeft !== null ? (
@@ -122,6 +130,8 @@ export default function OwnerHomePage() {
           </ListGroup>
         </section>
       ) : null}
+
+      {choice.multi && !choice.viewBranch ? <BranchesToday branches={choice.branches} /> : null}
 
       {dashboard.isPending ? (
         <div role="status" className="grid grid-cols-2 gap-3 md:grid-cols-3">
@@ -242,7 +252,9 @@ export default function OwnerHomePage() {
 
           <section className="flex flex-col gap-3">
             <SectionHeader
-              title="Low on stock"
+              title={
+                choice.multi ? `Low on stock at ${choice.stockBranch?.name ?? ''}` : 'Low on stock'
+              }
               action={
                 <ButtonLink to="/owner/restock" variant="ghost">
                   Restock

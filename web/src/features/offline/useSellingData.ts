@@ -36,18 +36,22 @@ export type SellingData =
  * online (saved on the phone each time, for offline), or the saved copy when
  * offline. Either way, the sales this phone made offline at the same branch
  * and hasn't sent yet are taken off the stock shown, so the phone never sells
- * what it already sold. It sells at the main branch.
+ * what it already sold. Online it sells at `branchId` (null: the main branch);
+ * offline, at the branch the saved copy was made for.
  */
-export function useSellingData(): SellingData {
+export function useSellingData(
+  branchId: string | null = null,
+  { enabled = true }: { enabled?: boolean } = {},
+): SellingData {
   const user = useSessionUser()
   const online = useOnlineStatus()
-  const items = useItems()
-  const supplies = useSupplies()
+  const items = useItems(branchId, { enabled })
+  const supplies = useSupplies(branchId, { enabled })
   const settings = useBusinessSettings()
   const branches = useBranches()
   const offline = useOfflineState(user.id)
-  // The items and supplies read here are the main branch's.
-  const liveBranchId = branches.data ? (mainBranch(branches.data)?.id ?? null) : null
+  // The branch the live items and supplies are for.
+  const liveBranchId = branchId ?? (branches.data ? (mainBranch(branches.data)?.id ?? null) : null)
 
   const live =
     items.data && supplies.data && settings.data
@@ -78,7 +82,7 @@ export function useSellingData(): SellingData {
     }
     // The objects change only when the data does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items.data, supplies.data, settings.data, branches.data, user.id])
+  }, [items.data, supplies.data, settings.data, branches.data, liveBranchId, user.id])
 
   const failed = items.error ?? supplies.error ?? settings.error
   const snapshot =

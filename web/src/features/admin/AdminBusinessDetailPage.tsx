@@ -25,6 +25,7 @@ import {
   type AccessChoice,
 } from './access'
 import { AccessLengthPicker } from './AccessLengthPicker'
+import { BranchLimits } from './BranchLimits'
 import { useAdminBusiness, useExtendAccess, useOwnerResetLink, useSetBusinessStatus } from './api'
 import { whatsAppShareUrl } from './whatsapp'
 
@@ -224,6 +225,10 @@ export default function AdminBusinessDetailPage() {
             Extend access
           </Button>
         </div>
+      </Section>
+
+      <Section title="Branches">
+        <BranchLimits key={`${data.branchesEnabled}:${data.maxBranches}`} business={data} />
       </Section>
 
       <Section title={data.status === 'active' ? 'Suspend business' : 'Business is suspended'}>

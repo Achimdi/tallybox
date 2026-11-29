@@ -19,6 +19,8 @@ import {
   type SalesReport,
 } from '@/domain/salesReport'
 import { useSessionUser } from '@/features/auth/session'
+import { BranchPicker } from '@/features/branches/BranchPicker'
+import { useBranchChoice } from '@/features/branches/selection'
 import { downloadFile, shareOrDownload } from '@/features/receipts/output'
 import { addDays, dateKey, formatDateKey, formatDateTime } from '@/lib/dates'
 import { logger } from '@/lib/logger'
@@ -27,6 +29,7 @@ import { PRESETS, rangeFor, rangeLabel, type Preset } from '@/lib/periods'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
 import { useSalesReport } from './api'
 import { BarList } from './BarList'
+import { BranchComparison } from './BranchComparison'
 import { ColumnChart, type Column } from './ColumnChart'
 import { csvFileName, ordersCsv } from './exportCsv'
 
@@ -316,16 +319,22 @@ export default function ReportsPage() {
 
   const range = rangeFor(preset, today) ?? { from: customFrom, to: customTo }
   const valid = isValidRange(range)
-  const report = useSalesReport(range, valid)
+  const choice = useBranchChoice()
+  const branchId = choice.viewBranchId
+  const report = useSalesReport(range, valid && !choice.loading, branchId)
+  const branchNames = choice.multi
+    ? Object.fromEntries(choice.branches.map((branch) => [branch.id, branch.name]))
+    : null
+  const branchLabel = choice.multi ? (choice.viewBranch?.name ?? 'All branches') : null
 
   const exportCsv = async () => {
     setBusy('csv')
     try {
-      const { orders, truncated } = await api.reports.exportOrders(range)
-      const csv = ordersCsv(orders, currency, timezone)
+      const { orders, truncated } = await api.reports.exportOrders(range, branchId)
+      const csv = ordersCsv(orders, currency, timezone, branchNames)
       downloadFile(
         new Blob([csv], { type: 'text/csv;charset=utf-8' }),
-        csvFileName(range.from, range.to),
+        csvFileName(range.from, range.to, choice.viewBranch?.code ?? null),
       )
       toast(
         truncated
@@ -359,6 +368,8 @@ export default function ReportsPage() {
         businessName: user.businessName ?? 'Tallybox',
         currency,
         generatedAt: formatDateTime(new Date(), timezone),
+        branchLabel,
+        branchNames: choice.viewBranch ? null : branchNames,
       })
       const result = await shareOrDownload(file, 'Sales report')
       if (result === 'downloaded') toast({ title: 'PDF summary downloaded', tone: 'success' })
@@ -396,7 +407,16 @@ export default function ReportsPage() {
       </div>
     )
   } else {
-    body = <ReportBody report={report.data} currency={currency} />
+    body = (
+      <>
+        {choice.multi && !choice.viewBranch ? (
+          <Card title="Compare branches">
+            <BranchComparison range={range} branches={choice.branches} currency={currency} />
+          </Card>
+        ) : null}
+        <ReportBody report={report.data} currency={currency} />
+      </>
+    )
   }
 
   return (
@@ -405,6 +425,7 @@ export default function ReportsPage() {
         <div className="flex flex-col gap-1">
           <h1 className="text-title-lg text-ink">Reports</h1>
           <p className="text-body text-ink-muted">
+            {branchLabel ? `${branchLabel} · ` : ''}
             {valid ? rangeLabel(range.from, range.to) : 'Choose a range'}
           </p>
         </div>
@@ -432,6 +453,7 @@ export default function ReportsPage() {
         </div>
       </header>
 
+      <BranchPicker mode="view" />
       <FilterChips label="Period" options={PRESETS} value={preset} onChange={setPreset} />
       {preset === 'custom' ? (
         <div className="grid grid-cols-2 gap-3 sm:max-w-md">

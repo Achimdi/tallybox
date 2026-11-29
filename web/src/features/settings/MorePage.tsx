@@ -1,9 +1,21 @@
-import { Boxes, CirclePlus, LifeBuoy, ScrollText, Settings, Truck, User, Users } from 'lucide-react'
+import {
+  Boxes,
+  CirclePlus,
+  LifeBuoy,
+  ScrollText,
+  Settings,
+  Store,
+  Truck,
+  User,
+  Users,
+} from 'lucide-react'
 import { ListGroup, ListItem } from '@/components/ListItem'
 import { SectionHeader } from '@/components/SectionHeader'
 import { StatusChip } from '@/components/StatusChip'
 import { accessEndsSoon } from '@/domain/access'
 import { useSessionUser } from '@/features/auth/session'
+import { useBranches } from '@/features/branches/api'
+import { useBusinessSettings } from '@/features/business/api'
 import { formatDate } from '@/lib/dates'
 
 const icon = 'size-5'
@@ -13,6 +25,10 @@ export default function MorePage() {
   const user = useSessionUser()
   const timezone = user.timezone ?? 'UTC'
   const endsOn = user.accessEndsAt ? new Date(user.accessEndsAt) : null
+  // Branches appear once Tallybox has switched them on, or when there are already several.
+  const settings = useBusinessSettings()
+  const branches = useBranches()
+  const showBranches = settings.data?.branchesEnabled === true || (branches.data?.length ?? 0) > 1
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
@@ -57,6 +73,14 @@ export default function MorePage() {
       <section className="flex flex-col gap-3">
         <SectionHeader title="Business" />
         <ListGroup>
+          {showBranches ? (
+            <ListItem
+              to="/owner/branches"
+              leading={<Store aria-hidden="true" className={icon} />}
+              title="Branches"
+              subtitle="Add and manage your locations"
+            />
+          ) : null}
           <ListItem
             to="/owner/settings"
             leading={<Settings aria-hidden="true" className={icon} />}

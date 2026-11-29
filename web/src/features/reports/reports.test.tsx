@@ -73,7 +73,7 @@ describe('reports page', () => {
     // The file starts with the UTF-8 byte-order mark (EF BB BF) so Excel reads ₦ correctly.
     const bytes = new Uint8Array((await blob?.arrayBuffer()) ?? new ArrayBuffer(0))
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
-    expect(await blob?.text()).toMatch(/^Order,Date,Time,Status,Taken by/)
+    expect(await blob?.text()).toMatch(/^Order,Branch,Date,Time,Status,Taken by/)
   })
 
   it('asks for a sensible custom range', async () => {

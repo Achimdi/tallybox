@@ -3,9 +3,14 @@ import { useApi } from '@/api/context'
 import type { BusinessSettingsInput } from '@/api/types'
 import { useSession } from '@/features/auth/session'
 
-export function useDashboard() {
+/** One branch's day, or every branch together (null). */
+export function useDashboard(branchId: string | null = null, { enabled = true } = {}) {
   const api = useApi()
-  return useQuery({ queryKey: ['dashboard'], queryFn: () => api.reports.dashboard() })
+  return useQuery({
+    queryKey: ['dashboard', branchId ?? 'all'],
+    queryFn: () => api.reports.dashboard(branchId),
+    enabled,
+  })
 }
 
 export function useBusinessSettings() {

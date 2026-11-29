@@ -54,6 +54,11 @@ test('the owner screens fit a 260 px screen, and a 320 px one with large text', 
       '/owner/new-order',
       '/owner/reports',
       '/owner/settings',
+      '/owner/branches',
+      '/owner/branches/branch-biz-sunrise-lekki',
+      '/owner/branches/new',
+      '/owner/restock',
+      '/owner/items/item-biz-sunrise-1/adjust',
     ]) {
       await page.goto(path)
       await expect(page.locator('h1').first()).toBeVisible()

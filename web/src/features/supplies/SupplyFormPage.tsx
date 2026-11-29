@@ -14,6 +14,8 @@ import { useToast } from '@/components/toast-context'
 import { isUnitName, UNIT_IS_A_NUMBER } from '@/domain/stock'
 import { SUPPLY_LIMITS } from '@/domain/supplies'
 import { useSessionUser } from '@/features/auth/session'
+import { BranchPicker } from '@/features/branches/BranchPicker'
+import { useBranchChoice } from '@/features/branches/selection'
 import { AppError, toAppError, userMessage } from '@/lib/errors'
 import { minorToInputValue, parseMoney } from '@/lib/money'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
@@ -58,6 +60,7 @@ function SupplyForm({ supply, costPrice }: { supply: Supply | null; costPrice: n
   const toast = useToast()
   const online = useOnlineStatus()
   const upsert = useUpsertSupply()
+  const branches = useBranchChoice()
   const [newId] = useState(() => crypto.randomUUID())
   const [error, setError] = useState<AppError | null>(null)
   const editing = supply !== null
@@ -89,6 +92,7 @@ function SupplyForm({ supply, costPrice }: { supply: Supply | null; costPrice: n
         lowStockLevel: values.lowStockLevel === '' ? null : Number(values.lowStockLevel),
         openingQuantity:
           editing || values.openingQuantity === '' ? 0 : Number(values.openingQuantity),
+        openingBranchId: branches.workBranchId,
       })
       toast({ title: editing ? 'Supply saved' : 'Supply added', tone: 'success' })
       await navigate(`/owner/supplies/${saved.id}`, { replace: true })
@@ -136,6 +140,7 @@ function SupplyForm({ supply, costPrice }: { supply: Supply | null; costPrice: n
         error={errors.costPrice?.message}
         {...register('costPrice')}
       />
+      {editing ? null : <BranchPicker mode="work" label="Branch for the opening count" />}
       {editing ? null : (
         <TextField
           label="Opening quantity"

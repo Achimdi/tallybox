@@ -5,14 +5,28 @@ import type { ItemInput } from '@/api/types'
 export const ITEMS_KEY = ['items'] as const
 const COSTS_KEY = ['items', 'costs'] as const
 
+/** Options for reading stock at a branch: wait until the branch is known. */
+export interface StockQueryOptions {
+  enabled?: boolean
+}
+
 /**
- * The item list, kept in memory while selling. Refreshed when the screen
- * regains focus and after every change, so stock shown is close to live.
- * The server checks stock again when an order is confirmed.
+ * The item list with a branch's stock (null: the main branch), kept in memory
+ * while selling. Refreshed when the screen regains focus and after every
+ * change, so stock shown is close to live. The server checks stock again when
+ * an order is confirmed.
  */
-export function useItems() {
+export function useItems(
+  branchId: string | null = null,
+  { enabled = true }: StockQueryOptions = {},
+) {
   const api = useApi()
-  return useQuery({ queryKey: ITEMS_KEY, queryFn: () => api.items.list(), staleTime: 15_000 })
+  return useQuery({
+    queryKey: [...ITEMS_KEY, 'list', branchId ?? 'main'],
+    queryFn: () => api.items.list(branchId),
+    staleTime: 15_000,
+    enabled,
+  })
 }
 
 /** Owner only: cost prices by item id. */

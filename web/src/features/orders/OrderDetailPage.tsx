@@ -16,6 +16,7 @@ import { OFFLINE_FLAG_LABEL } from '@/domain/offline'
 import { formatOrderNumber, paymentMethodLabel } from '@/domain/orders'
 import { STOCK_LIMITS } from '@/domain/stock'
 import { useSessionUser } from '@/features/auth/session'
+import { branchNameOf, useBranchChoice } from '@/features/branches/selection'
 import { ReceiptActions } from '@/features/receipts/ReceiptActions'
 import { formatDateTime } from '@/lib/dates'
 import { userMessage, toAppError } from '@/lib/errors'
@@ -110,6 +111,7 @@ function VoidOrder({ order }: { order: Order }) {
 export default function OrderDetailPage() {
   const { orderId = '' } = useParams()
   const user = useSessionUser()
+  const branches = useBranchChoice()
   const currency = user.currencyCode ?? 'NGN'
   const timezone = user.timezone ?? 'UTC'
   const back = `${portalBase(user.role)}/orders`
@@ -224,6 +226,9 @@ export default function OrderDetailPage() {
       >
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Detail label="Time">{formatDateTime(new Date(data.createdAt), timezone)}</Detail>
+          {branches.multi ? (
+            <Detail label="Branch">{branchNameOf(branches, data.branchId)}</Detail>
+          ) : null}
           <Detail label="Taken by">{data.staffName}</Detail>
           <Detail label="Payment">
             {paymentMethodLabel(data.paymentMethod)}

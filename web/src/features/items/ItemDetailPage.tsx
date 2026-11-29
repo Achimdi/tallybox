@@ -22,6 +22,9 @@ import { AppError } from '@/lib/errors'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
 import { useItemCosts, useItems, useSetItemArchived, useStockModeChanges } from './api'
 import { StockLabel } from './StockLabel'
+import { BranchPicker } from '@/features/branches/BranchPicker'
+import { useBranchChoice } from '@/features/branches/selection'
+import { StockByBranch } from '@/features/branches/StockByBranch'
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -68,10 +71,14 @@ export default function ItemDetailPage() {
   const currency = user.currencyCode ?? 'NGN'
   const toast = useToast()
   const online = useOnlineStatus()
-  const items = useItems()
+  const choice = useBranchChoice()
+  const items = useItems(choice.stockBranchId, { enabled: !choice.loading })
   const costs = useItemCosts()
-  const supplies = useSupplies()
-  const history = useMovements({ itemId })
+  const supplies = useSupplies(choice.stockBranchId, { enabled: !choice.loading })
+  const history = useMovements(
+    { itemId, ...(choice.stockBranchId ? { branchId: choice.stockBranchId } : {}) },
+    { enabled: !choice.loading },
+  )
   const modeChanges = useStockModeChanges(itemId)
   const setArchived = useSetItemArchived()
   const [confirming, setConfirming] = useState(false)
@@ -134,6 +141,8 @@ export default function ItemDetailPage() {
           ) : null}
         </div>
       </header>
+      <BranchPicker mode="stock" hint="Stock and history shown are this branch's." />
+      {item.tracksOwnStock ? <StockByBranch itemId={item.id} /> : null}
 
       {!item.active ? (
         <Banner

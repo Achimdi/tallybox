@@ -6,9 +6,13 @@ import { ITEMS_KEY } from '@/features/items/api'
 const PAGE_SIZE = 25
 
 /** The stock ledger, newest first, a page at a time. */
-export function useMovements(filter: Omit<MovementFilter, 'offset' | 'limit'>) {
+export function useMovements(
+  filter: Omit<MovementFilter, 'offset' | 'limit'>,
+  { enabled = true }: { enabled?: boolean } = {},
+) {
   const api = useApi()
   return useInfiniteQuery({
+    enabled,
     queryKey: ['stock', 'movements', filter],
     queryFn: ({ pageParam }) =>
       api.stock.movements({ ...filter, offset: pageParam, limit: PAGE_SIZE }),

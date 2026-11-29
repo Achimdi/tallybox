@@ -12,6 +12,7 @@ import { useSessionUser } from '@/features/auth/session'
 import { formatTime } from '@/lib/dates'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
 import { useDiscardHeldOrder, useHeldOrders } from './api'
+import { branchNameOf, storeBranchChoice, useBranchChoice } from '@/features/branches/selection'
 import { cartIsEmpty, loadHeldIntoCart } from './cartStore'
 import { portalBase } from './portal'
 
@@ -34,12 +35,15 @@ export function HeldOrdersList({ onResume }: { onResume?: () => void } = {}) {
   const toast = useToast()
   const online = useOnlineStatus()
   const held = useHeldOrders()
+  const branches = useBranchChoice()
   const discard = useDiscardHeldOrder()
   const [toDiscard, setToDiscard] = useState<HeldOrder | null>(null)
   const [toResume, setToResume] = useState<HeldOrder | null>(null)
 
   const resume = (hold: HeldOrder) => {
     loadHeldIntoCart(user.id, hold)
+    // A hold is confirmed at the branch where it was made.
+    if (branches.multi) storeBranchChoice(user.id, hold.branchId)
     onResume?.()
     void navigate(`${base}/new-order`)
   }
@@ -96,6 +100,7 @@ export function HeldOrdersList({ onResume }: { onResume?: () => void } = {}) {
                     {[
                       `Held ${formatTime(new Date(hold.updatedAt), timezone)}`,
                       itemCount(hold.lines),
+                      branches.multi ? branchNameOf(branches, hold.branchId) : null,
                       user.role === 'owner' ? hold.staffName : null,
                     ]
                       .filter(Boolean)

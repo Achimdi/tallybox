@@ -26,10 +26,12 @@ interface MovementListProps {
   /** Show the item name on each row (the ledger), or not (one item's history). */
   showItem: boolean
   emptyTitle: string
+  /** The branch's name for each row, when rows can come from several branches. */
+  branchName?: (branchId: string) => string | null
 }
 
 /** Stock changes, newest first, with "Load more". Direction is shown by sign and arrow, not colour alone. */
-export function MovementList({ movements, showItem, emptyTitle }: MovementListProps) {
+export function MovementList({ movements, showItem, emptyTitle, branchName }: MovementListProps) {
   const user = useSessionUser()
   const currency = user.currencyCode ?? 'NGN'
   const timezone = user.timezone ?? 'UTC'
@@ -79,6 +81,7 @@ export function MovementList({ movements, showItem, emptyTitle }: MovementListPr
                   </span>
                 ) : null}
                 <span className="text-caption text-ink-subtle">
+                  {branchName?.(move.branchId) ? `${branchName(move.branchId)} · ` : ''}
                   {formatDateTime(new Date(move.createdAt), timezone)}
                   {move.unitCost !== null ? (
                     <>

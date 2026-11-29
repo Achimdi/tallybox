@@ -48,6 +48,9 @@ const StaffDetailPage = lazy(() => import('@/features/staff/StaffDetailPage'))
 const CreateStaffPage = lazy(() => import('@/features/staff/CreateStaffPage'))
 const BusinessSettingsPage = lazy(() => import('@/features/settings/BusinessSettingsPage'))
 const MorePage = lazy(() => import('@/features/settings/MorePage'))
+const BranchesPage = lazy(() => import('@/features/branches/BranchesPage'))
+const BranchFormPage = lazy(() => import('@/features/branches/BranchFormPage'))
+const BranchDetailPage = lazy(() => import('@/features/branches/BranchDetailPage'))
 const HelpPage = lazy(() => import('@/features/settings/HelpPage'))
 const ReportsPage = lazy(() => import('@/features/reports/ReportsPage'))
 const SuppliesPage = lazy(() => import('@/features/supplies/SuppliesPage'))
@@ -158,6 +161,10 @@ export const routes: RouteObject[] = [
               { path: 'staff/new', Component: CreateStaffPage },
               { path: 'staff/:staffId', Component: StaffDetailPage },
               { path: 'settings', Component: BusinessSettingsPage },
+              { path: 'branches', Component: BranchesPage },
+              { path: 'branches/new', Component: BranchFormPage },
+              { path: 'branches/:branchId', Component: BranchDetailPage },
+              { path: 'branches/:branchId/edit', Component: BranchFormPage },
               { path: 'reports', Component: ReportsPage },
               { path: 'more', Component: MorePage },
               { path: 'help', Component: HelpPage },

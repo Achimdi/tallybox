@@ -13,6 +13,8 @@ import { TextField } from '@/components/TextField'
 import { useToast } from '@/components/toast-context'
 import { isUnitName, STOCK_LIMITS, UNIT_IS_A_NUMBER } from '@/domain/stock'
 import { useSessionUser } from '@/features/auth/session'
+import { BranchPicker } from '@/features/branches/BranchPicker'
+import { useBranchChoice } from '@/features/branches/selection'
 import { useBusinessSettings } from '@/features/business/api'
 import { AppError, toAppError, userMessage } from '@/lib/errors'
 import { minorToInputValue, minorUnitDigits, parseMoney } from '@/lib/money'
@@ -74,6 +76,7 @@ function ItemForm({ item, costPrice }: ItemFormProps) {
   const items = useItems()
   const settings = useBusinessSettings()
   const upsert = useUpsertItem()
+  const branches = useBranchChoice()
   const listId = useId()
   // One id per new item, so saving twice never creates two.
   const [newId] = useState(() => crypto.randomUUID())
@@ -138,6 +141,7 @@ function ItemForm({ item, costPrice }: ItemFormProps) {
           editing || !mode.tracksOwnStock || values.openingQuantity === ''
             ? 0
             : Number(values.openingQuantity),
+        openingBranchId: branches.workBranchId,
         ...modeOf(mode),
       })
       toast({ title: editing ? 'Item saved' : 'Item added', tone: 'success' })
@@ -216,6 +220,9 @@ function ItemForm({ item, costPrice }: ItemFormProps) {
         editing={editing}
         changed={modeChanged}
       />
+      {editing || !mode.tracksOwnStock ? null : (
+        <BranchPicker mode="work" label="Branch for the opening count" />
+      )}
       {editing || !mode.tracksOwnStock ? null : (
         <TextField
           label="Opening quantity"

@@ -71,9 +71,13 @@ export function useDiscardHeldOrder() {
 const ORDER_PAGE_SIZE = 25
 
 /** Owner: every order matching the filter, newest first, a page at a time. */
-export function useOrderList(filter: Omit<OrderFilter, 'offset' | 'limit'>) {
+export function useOrderList(
+  filter: Omit<OrderFilter, 'offset' | 'limit'>,
+  { enabled = true }: { enabled?: boolean } = {},
+) {
   const api = useApi()
   return useInfiniteQuery({
+    enabled,
     queryKey: ['orders', 'list', filter],
     // Keep showing the last results while a changed filter loads, instead of flashing a skeleton.
     placeholderData: keepPreviousData,

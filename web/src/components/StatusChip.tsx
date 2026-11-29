@@ -8,7 +8,9 @@ import {
   Clock,
   CloudAlert,
   CloudUpload,
+  DoorClosed,
   PackageX,
+  Star,
   WifiOff,
   TriangleExclamationPoint,
   type LucideIcon,
@@ -32,6 +34,9 @@ export type ChipStatus =
   // Businesses and accounts
   | 'active'
   | 'suspended'
+  // Branches
+  | 'main_branch'
+  | 'closed'
   // Access periods
   | 'ending_soon'
   | 'access_ended'
@@ -67,6 +72,8 @@ const STYLES: Record<ChipStatus, ChipStyle> = {
   out_of_stock: { label: 'Out of stock', icon: PackageX, className: BAD },
   active: { label: 'Active', icon: Check, className: GOOD },
   suspended: { label: 'Suspended', icon: Ban, className: BAD },
+  main_branch: { label: 'Main', icon: Star, className: WAITING },
+  closed: { label: 'Closed', icon: DoorClosed, className: CAUTION },
   ending_soon: { label: 'Ending soon', icon: CalendarClock, className: CAUTION },
   access_ended: { label: 'Access ended', icon: CalendarX, className: BAD },
   open_ended: { label: 'Open-ended', icon: InfinityIcon, className: GOOD },

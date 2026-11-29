@@ -19,6 +19,8 @@ import {
   type PaymentMethod,
 } from '@/domain/orders'
 import { useSessionUser } from '@/features/auth/session'
+import { BranchPicker } from '@/features/branches/BranchPicker'
+import { branchNameOf, useBranchChoice } from '@/features/branches/selection'
 import { useStaffList } from '@/features/staff/api'
 import { addDays, dateKey, formatDateTime, formatTime } from '@/lib/dates'
 import { PRESETS, rangeFor, type Preset } from '@/lib/periods'
@@ -44,15 +46,20 @@ function OrdersTab() {
   const [search, setSearch] = useState('')
 
   const online = useOnlineStatus()
+  const choice = useBranchChoice()
   const range = rangeFor(preset, today) ?? { from: customFrom, to: customTo }
-  const orders = useOrderList({
-    from: range.from,
-    to: range.to,
-    ...(staffId ? { staffId } : {}),
-    ...(status ? { status } : {}),
-    ...(paymentMethod ? { paymentMethod } : {}),
-    ...(search.trim() ? { search: search.trim() } : {}),
-  })
+  const orders = useOrderList(
+    {
+      from: range.from,
+      to: range.to,
+      ...(choice.viewBranchId ? { branchId: choice.viewBranchId } : {}),
+      ...(staffId ? { staffId } : {}),
+      ...(status ? { status } : {}),
+      ...(paymentMethod ? { paymentMethod } : {}),
+      ...(search.trim() ? { search: search.trim() } : {}),
+    },
+    { enabled: !choice.loading },
+  )
 
   const rows = orders.data?.pages.flatMap((page) => page.rows) ?? []
   const total = orders.data?.pages[0]?.total ?? 0
@@ -103,6 +110,7 @@ function OrdersTab() {
               leading={<ReceiptText aria-hidden="true" className="size-5" />}
               title={`${formatOrderNumber(order.orderNumber)} · ${(range.from === range.to ? formatTime : formatDateTime)(new Date(order.createdAt), timezone)}`}
               subtitle={[
+                choice.multi && !choice.viewBranch ? branchNameOf(choice, order.branchId) : null,
                 order.staffName,
                 itemCount(order.lines),
                 paymentMethodLabel(order.paymentMethod),
@@ -141,6 +149,7 @@ function OrdersTab() {
 
   return (
     <div className="flex flex-col gap-4">
+      <BranchPicker mode="view" />
       <FilterChips label="Period" options={PRESETS} value={preset} onChange={setPreset} />
       {preset === 'custom' ? (
         <div className="grid grid-cols-2 gap-3">

@@ -5,6 +5,7 @@ import {
   bucketDays,
   buildSalesReport,
   granularityFor,
+  grossProfit,
   isValidRange,
   rangeLength,
 } from './salesReport'
@@ -139,5 +140,20 @@ describe('CSV', () => {
     expect(csvAmount(5, 2)).toBe('0.05')
     expect(csvAmount(1500, 0)).toBe('1500')
     expect(csvAmount(1234, 3)).toBe('1.234')
+  })
+})
+
+describe('gross profit', () => {
+  it('takes cost price from sales, for items that have one', () => {
+    const items = [
+      { itemId: 'a', name: 'A', quantity: 3, sales: 3000 },
+      { itemId: 'b', name: 'B', quantity: 2, sales: 1000 },
+      { itemId: 'c', name: 'C', quantity: 0, sales: 0 },
+    ]
+    expect(grossProfit(items, { a: 600, c: 100 })).toEqual({
+      profit: 3000 - 3 * 600,
+      salesCounted: 3000,
+      itemsWithoutCost: 1,
+    })
   })
 })

@@ -210,6 +210,31 @@ export function buildSalesReport(
   }
 }
 
+/**
+ * Gross profit estimated from what sold: sales minus cost price, counting only
+ * items that have a cost price (the others are counted apart, so the owner
+ * knows the figure leaves them out).
+ */
+export function grossProfit(
+  items: readonly ItemSales[],
+  costs: Readonly<Record<string, number>>,
+): { profit: number; salesCounted: number; itemsWithoutCost: number } {
+  let profit = 0
+  let salesCounted = 0
+  let itemsWithoutCost = 0
+  for (const entry of items) {
+    if (entry.quantity === 0) continue
+    const cost = costs[entry.itemId]
+    if (cost === undefined) {
+      itemsWithoutCost += 1
+      continue
+    }
+    profit += entry.sales - cost * entry.quantity
+    salesCounted += entry.sales
+  }
+  return { profit, salesCounted, itemsWithoutCost }
+}
+
 /** Every day of the range in order, with the days that had sales filled in. */
 export function fillDays(range: ReportRange, days: readonly DaySales[]): DaySales[] {
   const known = new Map(days.map((day) => [day.dateKey, day]))

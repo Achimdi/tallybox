@@ -13,6 +13,8 @@ import { TextField } from '@/components/TextField'
 import { useToast } from '@/components/toast-context'
 import { STOCK_LIMITS } from '@/domain/stock'
 import { useSessionUser } from '@/features/auth/session'
+import { BranchPicker } from '@/features/branches/BranchPicker'
+import { useBranchChoice } from '@/features/branches/selection'
 import { matchesSearch, useItems } from '@/features/items/api'
 import { useSupplies } from '@/features/supplies/api'
 import { addDays, dateKey } from '@/lib/dates'
@@ -45,8 +47,10 @@ export default function RestockPage() {
   const navigate = useNavigate()
   const toast = useToast()
   const online = useOnlineStatus()
-  const items = useItems()
-  const supplies = useSupplies()
+  // A delivery arrives at one open branch: the one being worked in.
+  const choice = useBranchChoice()
+  const items = useItems(choice.workBranchId, { enabled: !choice.loading })
+  const supplies = useSupplies(choice.workBranchId, { enabled: !choice.loading })
   const restock = useRestock()
   const [params] = useSearchParams()
 
@@ -128,6 +132,7 @@ export default function RestockPage() {
         receivedOn,
         supplier,
         note,
+        branchId: choice.workBranchId,
         lines: lines.map((line) => {
           const [kind, id = ''] = line.key.split(':')
           return {
@@ -161,6 +166,7 @@ export default function RestockPage() {
     body = (
       <div className="flex flex-col gap-5">
         <ErrorBanner error={error} />
+        <BranchPicker mode="work" label="Arrived at" />
         <TextField
           label="Date received"
           type="date"

@@ -19,6 +19,9 @@ import { AppError, toAppError, userMessage } from '@/lib/errors'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
 import { useSetSupplyArchived, useSupplies, useSupplyCosts } from './api'
 import { SupplyStock } from './SuppliesPage'
+import { BranchPicker } from '@/features/branches/BranchPicker'
+import { useBranchChoice } from '@/features/branches/selection'
+import { StockByBranch } from '@/features/branches/StockByBranch'
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -36,9 +39,13 @@ export default function SupplyDetailPage() {
   const currency = user.currencyCode ?? 'NGN'
   const toast = useToast()
   const online = useOnlineStatus()
-  const supplies = useSupplies()
+  const choice = useBranchChoice()
+  const supplies = useSupplies(choice.stockBranchId, { enabled: !choice.loading })
   const costs = useSupplyCosts()
-  const history = useMovements({ supplyId })
+  const history = useMovements(
+    { supplyId, ...(choice.stockBranchId ? { branchId: choice.stockBranchId } : {}) },
+    { enabled: !choice.loading },
+  )
   const setArchived = useSetSupplyArchived()
   const [confirming, setConfirming] = useState(false)
 
@@ -90,6 +97,8 @@ export default function SupplyDetailPage() {
           )}
         </div>
       </header>
+      <BranchPicker mode="stock" hint="Stock and history shown are this branch's." />
+      <StockByBranch supplyId={supply.id} />
 
       {!supply.active ? (
         <Banner

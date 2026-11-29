@@ -19,6 +19,10 @@ interface SummaryInput {
   businessName: string
   currency: string
   generatedAt: string
+  /** The branch it covers, or "All branches"; null for a business with one branch. */
+  branchLabel?: string | null
+  /** For "All branches": names for the by-branch section. */
+  branchNames?: Readonly<Record<string, string>> | null
 }
 
 /** A one-page summary of a report, as a PDF to download or share. */
@@ -76,7 +80,11 @@ export async function reportSummaryPdf(input: SummaryInput): Promise<File> {
       }
 
       y += write(businessName, 22, { weight: 700 })
-      y += write(`Sales report · ${rangeLabel(report.from, report.to)}`, 14, { color: MUTED })
+      y += write(
+        `Sales report · ${input.branchLabel ? `${input.branchLabel} · ` : ''}${rangeLabel(report.from, report.to)}`,
+        14,
+        { color: MUTED },
+      )
       y += write(`Made ${input.generatedAt}`, 11, { color: MUTED })
       y += 16
 
@@ -146,6 +154,16 @@ export async function reportSummaryPdf(input: SummaryInput): Promise<File> {
           money(report.byPaymentMethod[method.value].sales),
         ]),
       )
+
+      if (input.branchNames && report.byBranch.length > 0) {
+        heading('By branch')
+        table(
+          report.byBranch.map((entry) => [
+            `${input.branchNames?.[entry.branchId] ?? 'Another branch'} (${entry.orders} orders)`,
+            money(entry.sales),
+          ]),
+        )
+      }
 
       if (report.byStaff.length > 0) {
         heading('By person')

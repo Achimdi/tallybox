@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useApi } from '@/api/context'
 import type { SupplyInput } from '@/api/types'
-import { useRefreshStock } from '@/features/items/api'
+import { useRefreshStock, type StockQueryOptions } from '@/features/items/api'
 
 export const SUPPLIES_KEY = ['supplies'] as const
 
@@ -9,9 +9,17 @@ export const SUPPLIES_KEY = ['supplies'] as const
  * Shared supplies (bottles, caps…). Staff load them too, to know how many of
  * a supply-backed item can still be sold; they never see supply costs.
  */
-export function useSupplies() {
+export function useSupplies(
+  branchId: string | null = null,
+  { enabled = true }: StockQueryOptions = {},
+) {
   const api = useApi()
-  return useQuery({ queryKey: SUPPLIES_KEY, queryFn: () => api.supplies.list(), staleTime: 15_000 })
+  return useQuery({
+    queryKey: [...SUPPLIES_KEY, 'list', branchId ?? 'main'],
+    queryFn: () => api.supplies.list(branchId),
+    staleTime: 15_000,
+    enabled,
+  })
 }
 
 /** Owner only: cost prices by supply id. */

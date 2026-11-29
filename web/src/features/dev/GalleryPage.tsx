@@ -265,6 +265,8 @@ export default function GalleryPage() {
           <StatusChip status="in_stock" />
           <StatusChip status="low_stock" />
           <StatusChip status="out_of_stock" />
+          <StatusChip status="main_branch" />
+          <StatusChip status="closed" />
         </Row>
       </Section>
 

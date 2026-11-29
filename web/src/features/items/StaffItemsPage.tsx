@@ -9,6 +9,8 @@ import { EmptyState, ErrorState } from '@/components/states'
 import { useSessionUser } from '@/features/auth/session'
 import { StockLabel } from './StockLabel'
 import { categoriesOf, matchesSearch, useItems } from './api'
+import { BranchPicker } from '@/features/branches/BranchPicker'
+import { useBranchChoice } from '@/features/branches/selection'
 
 const ALL = '__all__'
 
@@ -16,7 +18,8 @@ const ALL = '__all__'
 export default function StaffItemsPage() {
   const user = useSessionUser()
   const currency = user.currencyCode ?? 'NGN'
-  const items = useItems()
+  const choice = useBranchChoice()
+  const items = useItems(choice.stockBranchId, { enabled: !choice.loading })
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState(ALL)
 
@@ -32,6 +35,7 @@ export default function StaffItemsPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-title-lg text-ink">Items</h1>
+      <BranchPicker mode="stock" hint="Stock shown is this branch's." />
       <SearchBar
         value={search}
         onChange={setSearch}

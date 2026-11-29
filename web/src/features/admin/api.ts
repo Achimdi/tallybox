@@ -76,3 +76,10 @@ export function useRevokeActivationCode() {
   const api = useApi()
   return useAdminMutation((codeId: string) => api.admin.revokeActivationCode(codeId))
 }
+
+export function useSetBranchLimits() {
+  const api = useApi()
+  return useAdminMutation((input: { businessId: string; enabled: boolean; maxBranches: number }) =>
+    api.admin.setBranchLimits(input),
+  )
+}
