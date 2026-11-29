@@ -79,7 +79,14 @@ function notConfigured(): TallyboxApi {
       completePasswordReset: notYet,
     },
     registration: { isBusinessCodeAvailable: notYet, registerBusiness: notYet },
-    staff: { list: notYet, create: notYet, resetPassword: notYet, setActive: notYet },
+    staff: {
+      list: notYet,
+      create: notYet,
+      resetPassword: notYet,
+      setActive: notYet,
+      setRole: notYet,
+      setBranches: notYet,
+    },
     branches: {
       list: notYet,
       create: notYet,

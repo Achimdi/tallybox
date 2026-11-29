@@ -40,6 +40,8 @@ const sessionStateSchema = z.discriminatedUnion('kind', [
     kind: z.literal('member'),
     user_id: z.string(),
     role: z.enum(['owner', 'staff']),
+    // Missing from servers older than staff roles: staff were sales staff.
+    staff_role: z.enum(['manager', 'sales', 'inventory', 'viewer']).nullable().optional(),
     display_name: z.string(),
     username: z.string().nullable(),
     active: z.boolean(),
@@ -68,6 +70,7 @@ export function interpretSessionState(state: RawSessionState, email: string | nu
         displayName: 'Developer',
         email,
         username: null,
+        staffRole: null,
         businessId: null,
         businessName: null,
         businessCode: null,
@@ -116,6 +119,7 @@ export function interpretSessionState(state: RawSessionState, email: string | nu
       // Staff sign in with a made-up address; it is never shown.
       email: state.role === 'staff' ? null : email,
       username: state.username,
+      staffRole: state.role === 'staff' ? (state.staff_role ?? 'sales') : null,
       businessId: state.business.id,
       businessName: state.business.name,
       businessCode: state.business.business_code,
@@ -215,9 +219,10 @@ const staffRow = z.object({
   active: z.boolean(),
   created_at: z.string(),
   last_login_at: z.string().nullable(),
+  staff_role: z.enum(['manager', 'sales', 'inventory', 'viewer']),
 })
 
-function toStaffMember(row: z.infer<typeof staffRow>): StaffMember {
+function toStaffMember(row: z.infer<typeof staffRow>, branchIds: string[]): StaffMember {
   return {
     id: row.id,
     displayName: row.display_name,
@@ -225,6 +230,8 @@ function toStaffMember(row: z.infer<typeof staffRow>): StaffMember {
     active: row.active,
     createdAt: row.created_at,
     lastLoginAt: row.last_login_at,
+    staffRole: row.staff_role,
+    branchIds,
   }
 }
 
@@ -423,42 +430,100 @@ export function createAccountsApi(client: TallyboxClient, options: SupabaseApiOp
     },
   }
 
+  /**
+   * Staff and the branches they work at, as far as the reader may see: owners
+   * everyone, managers the staff at their branches (and only those branches).
+   */
   async function readStaff(): Promise<StaffMember[]> {
-    await requireRole(['owner'])
-    const { data, error } = await client
-      .from('profiles')
-      .select('id, display_name, username, active, created_at, last_login_at')
-      .eq('role', 'staff')
-      .order('display_name')
-    if (error) throw fromReadError(error)
-    return z.array(staffRow).parse(data).map(toStaffMember)
+    const { userId, role } = await requireRole(['owner', 'staff'])
+    if (role === 'staff') {
+      const { data } = await client.from('profiles').select('staff_role').eq('id', userId)
+      if ((data as { staff_role?: string }[] | null)?.[0]?.staff_role !== 'manager') {
+        throw new AppError('permission_denied')
+      }
+    }
+    const [people, places] = await Promise.all([
+      client
+        .from('profiles')
+        .select('id, display_name, username, active, created_at, last_login_at, staff_role')
+        .eq('role', 'staff')
+        .order('display_name'),
+      client.from('staff_branches').select('profile_id, branch_id').is('ended_at', null),
+    ])
+    if (people.error) throw fromReadError(people.error)
+    if (places.error) throw fromReadError(places.error)
+    const rows = z.array(staffRow).parse(people.data)
+    const assignments = z
+      .array(z.object({ profile_id: z.string(), branch_id: z.string() }))
+      .parse(places.data)
+    return rows
+      .map((row) =>
+        toStaffMember(
+          row,
+          assignments
+            .filter((entry) => entry.profile_id === row.id)
+            .map((entry) => entry.branch_id),
+        ),
+      )
+      .filter((member) => role === 'owner' || member.branchIds.length > 0)
+  }
+
+  async function oneStaff(staffId: string): Promise<StaffMember> {
+    const member = (await readStaff()).find((candidate) => candidate.id === staffId)
+    if (!member) throw new AppError('not_found')
+    return member
   }
 
   const staff: StaffApi = {
     list: readStaff,
     async create(input) {
+      await requireRole(['owner'])
       const created = await fn(
         'create-staff',
         { displayName: input.displayName, username: input.username, password: input.password },
         z.object({ id: z.string(), username: z.string(), displayName: z.string() }),
       )
-      const member = (await readStaff()).find((candidate) => candidate.id === created.id)
-      if (!member) throw new AppError('server')
-      return member
+      // Everyone starts as sales staff at the main branch; then the owner's choices.
+      if (input.staffRole && input.staffRole !== 'sales') {
+        await rpc(
+          'set_staff_role',
+          { p_staff_id: created.id, p_role: input.staffRole },
+          z.unknown(),
+        )
+      }
+      if (input.branchIds && input.branchIds.length > 0) {
+        await rpc(
+          'set_staff_branches',
+          { p_staff_id: created.id, p_branch_ids: input.branchIds },
+          z.unknown(),
+        )
+      }
+      return oneStaff(created.id)
+    },
+    async setRole({ staffId, staffRole }) {
+      await requireRole(['owner'])
+      if (!isUuid(staffId)) throw new AppError('not_found')
+      await rpc('set_staff_role', { p_staff_id: staffId, p_role: staffRole }, z.unknown())
+      return oneStaff(staffId)
+    },
+    async setBranches({ staffId, branchIds }) {
+      await requireRole(['owner'])
+      if (!isUuid(staffId)) throw new AppError('not_found')
+      if (branchIds.some((branchId) => !isUuid(branchId))) throw new AppError('not_found')
+      await rpc('set_staff_branches', { p_staff_id: staffId, p_branch_ids: branchIds }, z.unknown())
+      return oneStaff(staffId)
     },
     async resetPassword({ staffId, newPassword }) {
-      await requireRole(['owner'])
+      await requireRole(['owner', 'staff'])
       if (!isUuid(staffId)) throw new AppError('not_found')
       // Only the secret key can set someone else's password: an Edge Function.
       await fn('reset-staff-password', { staffId, newPassword }, z.object({ ok: z.literal(true) }))
     },
     async setActive({ staffId, active }) {
-      await requireRole(['owner'])
+      await requireRole(['owner', 'staff'])
       if (!isUuid(staffId)) throw new AppError('not_found')
       await rpc('set_staff_active', { p_staff_id: staffId, p_active: active }, z.unknown())
-      const member = (await readStaff()).find((candidate) => candidate.id === staffId)
-      if (!member) throw new AppError('not_found')
-      return member
+      return oneStaff(staffId)
     },
   }
 

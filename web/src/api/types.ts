@@ -16,6 +16,7 @@
 import type { AccessFilter, BusinessStatus } from '@/domain/access'
 import type { CodeStatus } from '@/domain/activationCodes'
 import type { OfflineFlag, OfflineLine } from '@/domain/offline'
+import type { StaffRole } from '@/domain/permissions'
 import type { CartLine, PaymentMethod } from '@/domain/orders'
 import type { WatermarkKind, WatermarkSettings } from '@/domain/receiptWatermark'
 import type { DaySummary, ItemSales } from '@/domain/reports'
@@ -37,6 +38,8 @@ export interface SessionUser {
   email: string | null
   /** Staff sign in with a username. */
   username: string | null
+  /** Staff only: what they may do, at the branches they work at. Null for owners and the developer. */
+  staffRole: StaffRole | null
   /** Everything below is null for the developer, who belongs to no business. */
   businessId: string | null
   businessName: string | null
@@ -659,21 +662,44 @@ export interface StaffMember {
   active: boolean
   createdAt: string
   lastLoginAt: string | null
+  /** The same at every branch they work at. */
+  staffRole: StaffRole
+  /** The branches they work at now (at least one). */
+  branchIds: string[]
 }
 
 export interface NewStaffInput {
   displayName: string
   username: string
   password: string
+  /** Default: sales staff. */
+  staffRole?: StaffRole
+  /** Default: the main branch. */
+  branchIds?: string[]
 }
 
 export interface StaffApi {
+  /**
+   * Owners see every staff member. Managers see the staff who work at their
+   * branches (only those they may manage can be changed).
+   */
   list(): Promise<StaffMember[]>
+  /** Owner only. */
   create(input: NewStaffInput): Promise<StaffMember>
-  /** Owner only: a new temporary password for a staff member who forgot theirs. */
+  /**
+   * A new temporary password for a staff member who forgot theirs. Owners:
+   * anyone on their staff; managers: non-managers who work only at their branches.
+   */
   resetPassword(input: { staffId: string; newPassword: string }): Promise<void>
-  /** Owner only: a turned-off account cannot sign in, and is signed out. Never deleted. */
+  /**
+   * A turned-off account cannot sign in, and is signed out. Never deleted. Who
+   * may: as for resetPassword.
+   */
   setActive(input: { staffId: string; active: boolean }): Promise<StaffMember>
+  /** Owner only. */
+  setRole(input: { staffId: string; staffRole: StaffRole }): Promise<StaffMember>
+  /** Owner only: the open branches they work at (at least one). Left-out ones end today. */
+  setBranches(input: { staffId: string; branchIds: string[] }): Promise<StaffMember>
 }
 
 // ---------------------------------------------------------------------------

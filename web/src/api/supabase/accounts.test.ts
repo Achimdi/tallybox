@@ -32,6 +32,7 @@ describe('who the database says someone is', () => {
         displayName: 'Amaka Okoro',
         email: 'owner@shop.test',
         username: null,
+        staffRole: null,
         businessId: 'biz-1',
         businessName: 'Sunrise Pharmacy',
         businessCode: 'sunrise',
@@ -49,8 +50,15 @@ describe('who the database says someone is', () => {
     )
     expect(result).toMatchObject({
       kind: 'user',
-      user: { role: 'staff', email: null, username: 'ada' },
+      // A server from before staff roles says no role: staff were sales staff.
+      user: { role: 'staff', email: null, username: 'ada', staffRole: 'sales' },
     })
+    expect(
+      interpretSessionState(
+        member({ role: 'staff', username: 'kemi', staff_role: 'manager' }),
+        'kemi@sunrise.staff.tallybox.invalid',
+      ),
+    ).toMatchObject({ user: { staffRole: 'manager' } })
   })
 
   it('reports a blocked business before a turned-off account', () => {

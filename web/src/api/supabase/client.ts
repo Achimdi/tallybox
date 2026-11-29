@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient, type SupportedStorage } from '@supabase/supabase-js'
 import type { z } from 'zod'
+import { isStaffRole, roleCan, type Action } from '@/domain/permissions'
 import { looksLikeSecretKey } from '@/lib/env'
 import type { Database } from '@/lib/database.types'
 import {
@@ -191,6 +192,27 @@ export async function requireSignedInRole(
     throw new AppError('permission_denied')
   }
   return { userId: data.session.user.id, role: role as Role }
+}
+
+/**
+ * For staff: stops with permission_denied unless their role may do this at
+ * some branch (the read rules then show only those branches). Owners pass.
+ */
+export async function requireStaffCan(
+  client: TallyboxClient,
+  signedIn: { userId: string; role: Role },
+  action: Action,
+): Promise<void> {
+  if (signedIn.role !== 'staff') return
+  const { data, error } = await client
+    .from('profiles')
+    .select('staff_role')
+    .eq('id', signedIn.userId)
+  if (error) throw fromReadError(error)
+  const staffRole = (data as { staff_role?: unknown }[] | null)?.[0]?.staff_role
+  if (!isStaffRole(staffRole) || !roleCan(staffRole, action)) {
+    throw new AppError('permission_denied')
+  }
 }
 
 /** Runs a table read and checks its shape; failures become AppErrors. */

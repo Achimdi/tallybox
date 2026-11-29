@@ -24,6 +24,7 @@ import {
   pageRange,
   readQuery,
   requireSignedInRole,
+  requireStaffCan,
   type Role,
   type SupabaseApiOptions,
   type TallyboxClient,
@@ -406,7 +407,8 @@ export function createOrdersApi(
     },
 
     async list(filter) {
-      await requireRole(['owner'])
+      // Owners see every branch; managers and viewers their branches (the read rules decide).
+      await requireStaffCan(client, await requireRole(['owner', 'staff']), 'view_sales')
       if (!isDateKey(filter.from) || !isDateKey(filter.to) || filter.from > filter.to) {
         throw new AppError('validation')
       }
@@ -442,7 +444,7 @@ export function createOrdersApi(
     },
 
     async void({ orderId, reason }) {
-      await requireRole(['owner'])
+      await requireRole(['owner', 'staff'])
       if (!isUuid(orderId)) throw new AppError('not_found')
       await rpc('void_order', { p_order_id: orderId, p_reason: reason }, z.unknown())
       return readOrder(orderId)

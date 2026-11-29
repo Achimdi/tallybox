@@ -114,7 +114,7 @@ export function createReportsApi(
   ) => callRpc(client, options, name, args, schema)
 
   async function checkRange(range: ReportRange, branchId: string | null | undefined) {
-    await requireRole(['owner'])
+    await requireRole(['owner', 'staff'])
     if (!isValidRange(range)) throw new AppError('validation')
     if (branchId && !isUuid(branchId)) throw new AppError('not_found')
   }
@@ -139,8 +139,10 @@ export function createReportsApi(
 
   return {
     async dashboard(branchId) {
-      await requireRole(['owner'])
+      await requireRole(['owner', 'staff'])
       if (branchId && !isUuid(branchId)) throw new AppError('not_found')
+      // A branch this person can't see is not found, before anything else.
+      if (branchId) await branchFor(client, options, branchId)
       // Low stock is a branch's: the one asked about, or the main branch for all.
       const [sums, items, supplies] = await Promise.all([
         rpc('owner_dashboard', branchArg(branchId), dashboardSchema),
@@ -158,6 +160,10 @@ export function createReportsApi(
 
     async summary(range, branchId) {
       await checkRange(range, branchId)
+      if (branchId) await branchFor(client, options, branchId)
+      // Cost prices are the owner's alone: others get no stock value.
+      const { role } = await requireRole(['owner', 'staff'])
+      const noCosts = () => Promise.resolve({} as Record<string, number>)
       const [sums, branchItems, costs, branchSupplies, supplyCosts, everywhere] = await Promise.all(
         [
           rpc(
@@ -166,9 +172,9 @@ export function createReportsApi(
             reportSchema,
           ),
           stock.items.list(branchId),
-          stock.items.costs(),
+          role === 'owner' ? stock.items.costs() : noCosts(),
           stock.supplies.list(branchId),
-          stock.supplies.costs(),
+          role === 'owner' ? stock.supplies.costs() : noCosts(),
           branchId ? null : stockEverywhere(),
         ],
       )

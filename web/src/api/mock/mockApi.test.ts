@@ -3,6 +3,7 @@ import { AppError } from '@/lib/errors'
 import { createTestApi, DEMO } from '@/test/mockApi'
 import { describeAccountsContract } from '../contract/accounts.contract'
 import { describeBranchesContract } from '../contract/branches.contract'
+import { describeRolesContract } from '../contract/roles.contract'
 import { describeOrdersContract } from '../contract/orders.contract'
 import { describeOwnerContract } from '../contract/owner.contract'
 import { describeSuppliesContract } from '../contract/supplies.contract'
@@ -193,6 +194,18 @@ describeSuppliesContract('mock', async () => {
 })
 
 describeBranchesContract('mock', async () => {
+  const test = createTestApi()
+  return Promise.resolve({
+    api: test.api,
+    otherBrowser: test.otherBrowser,
+    owner: DEMO.owner,
+    staffA: DEMO.staff,
+    staffB: { ...DEMO.staff, username: 'bola' },
+    developer: DEMO.developer,
+  })
+})
+
+describeRolesContract('mock', async () => {
   const test = createTestApi()
   return Promise.resolve({
     api: test.api,

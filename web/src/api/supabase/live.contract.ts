@@ -4,6 +4,7 @@ import { DEFAULT_STAFF_EMAIL_DOMAIN } from '@/domain/rules'
 import { AppError } from '@/lib/errors'
 import { describeAccountsContract } from '../contract/accounts.contract'
 import { describeBranchesContract } from '../contract/branches.contract'
+import { describeRolesContract } from '../contract/roles.contract'
 import {
   describeOrdersContract,
   type ShopFeature,
@@ -174,6 +175,12 @@ if (ready) {
   const branchShop = sharedShop()
   describeBranchesContract('supabase', async () => ({
     ...(await branchShop()),
+    developer: { portal: 'owner', ...developer },
+  }))
+  // Roles too: they change who may do what as the tests run.
+  const rolesShop = sharedShop()
+  describeRolesContract('supabase', async () => ({
+    ...(await rolesShop()),
     developer: { portal: 'owner', ...developer },
   }))
 

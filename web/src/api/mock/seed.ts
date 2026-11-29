@@ -13,6 +13,7 @@ import {
   type MockBusiness,
   type MockDb,
   type MockItem,
+  type MockStaffBranch,
   type MockSupply,
   type MockUser,
   type SeedItem,
@@ -70,6 +71,8 @@ export const DEMO_IDS = {
   ada: 'user-sunrise-ada',
   bola: 'user-sunrise-bola',
   chidi: 'user-sunrise-chidi',
+  kemi: 'user-sunrise-kemi',
+  femi: 'user-sunrise-femi',
   corner: 'biz-corner',
   cornerOwner: 'user-corner-owner',
   greenLeaf: 'biz-green-leaf',
@@ -101,6 +104,22 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     businessCode: 'sunrise-demo',
     username: 'ada',
     password: DEMO_PASSWORD,
+  },
+  {
+    label: 'Manager, Sunrise Pharmacy',
+    portal: 'staff',
+    businessCode: 'sunrise-demo',
+    username: 'kemi',
+    password: DEMO_PASSWORD,
+    hint: 'manages the Lekki branch',
+  },
+  {
+    label: 'Inventory, Sunrise Pharmacy',
+    portal: 'staff',
+    businessCode: 'sunrise-demo',
+    username: 'femi',
+    password: DEMO_PASSWORD,
+    hint: 'deliveries and stock counts',
   },
   {
     label: 'Staff, Sunrise Pharmacy',
@@ -273,6 +292,26 @@ export async function createSeed(now: Date = new Date()): Promise<MockDb> {
       lastLoginAt: at(-1),
     }),
     user({
+      id: DEMO_IDS.kemi,
+      role: 'staff',
+      staffRole: 'manager',
+      businessId: DEMO_IDS.sunrise,
+      username: 'kemi',
+      displayName: 'Kemi Ola',
+      createdBy: DEMO_IDS.sunriseOwner,
+      lastLoginAt: at(-0.5),
+    }),
+    user({
+      id: DEMO_IDS.femi,
+      role: 'staff',
+      staffRole: 'inventory',
+      businessId: DEMO_IDS.sunrise,
+      username: 'femi',
+      displayName: 'Femi Ade',
+      createdBy: DEMO_IDS.sunriseOwner,
+      lastLoginAt: at(-2),
+    }),
+    user({
       id: DEMO_IDS.chidi,
       role: 'staff',
       businessId: DEMO_IDS.sunrise,
@@ -441,12 +480,33 @@ export async function createSeed(now: Date = new Date()): Promise<MockDb> {
   sunrise.orderCounter = lekki.orderCounter
   branches.push(lekki.branch)
 
+  // Everyone on the staff works at their main branch since they joined, but
+  // Bola also works at Lekki, and Kemi manages Lekki only.
+  const placements: Record<string, string[]> = {
+    [DEMO_IDS.bola]: [mainBranchId(sunrise.id), lekki.branch.id],
+    [DEMO_IDS.kemi]: [lekki.branch.id],
+  }
+  const staffBranches: MockStaffBranch[] = users
+    .filter((person) => person.role === 'staff' && person.businessId)
+    .flatMap((person) =>
+      (placements[person.id] ?? [mainBranchId(person.businessId!)]).map((branchId) => ({
+        id: `placement-${person.id}-${branchId}`,
+        businessId: person.businessId!,
+        profileId: person.id,
+        branchId,
+        startedAt: person.createdAt,
+        endedAt: null,
+        assignedBy: person.createdBy,
+      })),
+    )
+
   return {
     version: MOCK_DB_VERSION,
     businesses,
     branches,
     branchStock: [...stock.branchStock, ...lekki.branchStock],
     users,
+    staffBranches,
     activationCodes,
     items: stock.items,
     itemCosts: [...sales.itemCosts, ...drinks.itemCosts],

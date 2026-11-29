@@ -37,6 +37,7 @@ export function signedInAs(role: Role): SessionState {
       displayName: TEST_USER_NAME[role],
       email: role === 'staff' ? null : `${role}@test.test`,
       username: role === 'staff' ? 'teststaff' : null,
+      staffRole: role === 'staff' ? 'sales' : null,
       businessId: inBusiness ? 'test-business' : null,
       businessName: inBusiness ? 'Test Shop' : null,
       businessCode: inBusiness ? 'test-shop' : null,

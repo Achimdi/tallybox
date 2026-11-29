@@ -115,9 +115,21 @@ export function describeBranchesContract(name: string, setup: () => Promise<Bran
     }
 
     /** A new open branch. */
+    /** A new open branch, where staff member A also works (as sales staff). */
     async function addBranch(overrides: Partial<BranchInput> = {}) {
       await setLimits(1)
-      return owner.branches.create(newBranch(overrides))
+      const branch = await owner.branches.create(newBranch(overrides))
+      const staffA = (await owner.staff.list()).find(
+        (member) =>
+          fixture.staffA.portal === 'staff' && member.username === fixture.staffA.username,
+      )
+      if (!staffA) throw new Error('fixture staff member A not found')
+      await owner.staff.setRole({ staffId: staffA.id, staffRole: 'sales' })
+      await owner.staff.setBranches({
+        staffId: staffA.id,
+        branchIds: [...new Set([...staffA.branchIds, branch.id])],
+      })
+      return branch
     }
 
     const quantityAt = async (api: TallyboxApi, itemId: string, branchId?: string | null) =>
@@ -321,10 +333,11 @@ export function describeBranchesContract(name: string, setup: () => Promise<Bran
       expect((await owner.orders.get(sold.id)).branchId).toBe(branch.id)
 
       // A sale made offline there before it closed is still recorded there.
+      // (The server's own time of the sale above: after staff member A started there, before it closed.)
       const offline = await staff.orders.createOffline({
         clientOrderId: crypto.randomUUID(),
         offlineRef: 'OFF-K7QM-0042',
-        soldAt: new Date(Date.now() - 60_000).toISOString(),
+        soldAt: sold.createdAt,
         lines: [{ itemId: item.id, quantity: 1, unitPrice: item.price, name: item.name }],
         paymentMethod: 'cash',
         paymentReference: '',

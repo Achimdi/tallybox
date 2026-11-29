@@ -41,7 +41,9 @@ function rememberedUser(): SessionUser | null {
   if (!raw) return null
   try {
     const user = JSON.parse(raw) as SessionUser
-    return typeof user.id === 'string' && typeof user.role === 'string' ? user : null
+    if (typeof user.id !== 'string' || typeof user.role !== 'string') return null
+    // Remembered before staff roles: staff were sales staff.
+    return { ...user, staffRole: user.staffRole ?? (user.role === 'staff' ? 'sales' : null) }
   } catch {
     return null
   }

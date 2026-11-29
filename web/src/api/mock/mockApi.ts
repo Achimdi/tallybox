@@ -22,6 +22,13 @@ import {
   normalizeBranchCode,
   sortBranches,
 } from '@/domain/branches'
+import {
+  isStaffRole,
+  managerMayManage,
+  roleCan,
+  type Action,
+  type StaffRole,
+} from '@/domain/permissions'
 import { hitRateLimit, type RateCounters } from '@/domain/rateLimit'
 import {
   isValidBusinessCode,
@@ -102,6 +109,7 @@ import {
   type MockHeldOrder,
   type MockItem,
   type MockOrder,
+  type MockStaffBranch,
   type MockStockMovement,
   type MockSupply,
   type MockUser,
@@ -250,6 +258,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
           displayName: user.displayName,
           email: user.email,
           username: null,
+          staffRole: null,
           businessId: null,
           businessName: null,
           businessCode: null,
@@ -289,6 +298,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
       displayName: user.displayName,
       email: user.email,
       username: user.username,
+      staffRole: user.role === 'staff' ? (user.staffRole ?? 'sales') : null,
       businessId: business.id,
       businessName: business.name,
       businessCode: business.businessCode,
@@ -325,15 +335,69 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
     return user
   }
 
-  function toStaffMember(user: MockUser): StaffMember {
-    return {
+  /** Where a person works now. */
+  const branchIdsOf = (db: MockDb, userId: string) =>
+    db.staffBranches
+      .filter((entry) => entry.profileId === userId && entry.endedAt === null)
+      .map((entry) => entry.branchId)
+
+  /** A staff member as the reader sees them: managers see only their own branches. */
+  function toStaffMember(db: MockDb, user: MockUser, visibleBranchIds?: readonly string[]) {
+    const branchIds = branchIdsOf(db, user.id)
+    const member: StaffMember = {
       id: user.id,
       displayName: user.displayName,
       username: user.username ?? '',
       active: user.active,
       createdAt: user.createdAt,
       lastLoginAt: user.lastLoginAt,
+      staffRole: user.staffRole ?? 'sales',
+      branchIds: visibleBranchIds
+        ? branchIds.filter((branchId) => visibleBranchIds.includes(branchId))
+        : branchIds,
     }
+    return member
+  }
+
+  // --- Who may do what, where (the same table as the database) ---------------
+
+  const roleOf = (user: MockUser): 'owner' | StaffRole =>
+    user.role === 'owner' ? 'owner' : (user.staffRole ?? 'sales')
+
+  const worksAt = (db: MockDb, userId: string, branchId: string) =>
+    db.staffBranches.some(
+      (entry) =>
+        entry.profileId === userId && entry.branchId === branchId && entry.endedAt === null,
+    )
+
+  /** Stops unless this person may do this at this branch. Owners always may. */
+  function requireAt(db: MockDb, user: MockUser, branchId: string, action: Action): void {
+    if (user.role === 'owner') return
+    if (!roleCan(roleOf(user), action) || !worksAt(db, user.id, branchId)) {
+      fail('permission_denied')
+    }
+  }
+
+  /** The branches (of their business) where this person may do this. */
+  function branchIdsWhere(db: MockDb, user: MockUser, action: Action): string[] {
+    return db.branches
+      .filter(
+        (branch) =>
+          branch.businessId === user.businessId &&
+          roleCan(roleOf(user), action) &&
+          (user.role === 'owner' || worksAt(db, user.id, branch.id)),
+      )
+      .map((branch) => branch.id)
+  }
+
+  /** May this person turn that staff member on or off, or reset their password? */
+  function mayManage(db: MockDb, user: MockUser, staff: MockUser): boolean {
+    if (user.role === 'owner') return true
+    if (roleOf(user) !== 'manager') return false
+    return managerMayManage(branchIdsOf(db, user.id), {
+      staffRole: staff.staffRole ?? 'sales',
+      branchIds: branchIdsOf(db, staff.id),
+    })
   }
 
   function toAdminBusiness(db: MockDb, business: MockBusiness): AdminBusiness {
@@ -403,8 +467,123 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
     user: MockUser,
     branchId: string | null | undefined,
   ): MockBranch {
-    const branch = branchForAction(db, business, branchId, { allowClosed: true })
-    if (!branch.active && user.role !== 'owner') fail('not_found')
+    if (user.role === 'owner') return branchForAction(db, business, branchId, { allowClosed: true })
+    // Staff see only the open branches they work at.
+    const branch =
+      branchId === null || branchId === undefined
+        ? mainBranchOf(db, business.id)
+        : db.branches.find(
+            (candidate) => candidate.id === branchId && candidate.businessId === business.id,
+          )
+    if (!branch || !branch.active || !worksAt(db, user.id, branch.id)) fail('not_found')
+    return branch
+  }
+
+  /** A staff member this person may turn on or off, or give a new password. */
+  function manageableStaff(
+    db: MockDb,
+    user: MockUser,
+    business: MockBusiness,
+    staffId: string,
+  ): MockUser {
+    const staff = db.users.find(
+      (person) =>
+        person.id === staffId && person.businessId === business.id && person.role === 'staff',
+    )
+    if (!staff) fail(user.role === 'owner' ? 'not_found' : 'permission_denied')
+    if (!mayManage(db, user, staff)) fail('permission_denied')
+    return staff
+  }
+
+  /**
+   * The branches a staff member is to work at: at least one, all this
+   * business's, and open (unless they already work there).
+   */
+  function staffBranchChoice(
+    db: MockDb,
+    business: MockBusiness,
+    branchIds: readonly string[],
+    staff: MockUser | null,
+  ): string[] {
+    const wanted = [...new Set(branchIds)]
+    if (wanted.length === 0 || wanted.length > 100) fail('validation')
+    const branches = wanted.map((branchId) =>
+      db.branches.find((branch) => branch.id === branchId && branch.businessId === business.id),
+    )
+    if (branches.some((branch) => !branch)) fail('not_found')
+    if (
+      branches.some((branch) => !branch!.active && !(staff && worksAt(db, staff.id, branch!.id)))
+    ) {
+      fail('branch_inactive')
+    }
+    return wanted
+  }
+
+  /** Where a staff member works from now: left-out branches end, kept as history. */
+  function placeStaff(
+    db: MockDb,
+    business: MockBusiness,
+    staff: MockUser,
+    branchIds: readonly string[],
+    by: MockUser,
+  ): void {
+    const at = now().toISOString()
+    for (const entry of db.staffBranches) {
+      if (
+        entry.profileId === staff.id &&
+        entry.endedAt === null &&
+        !branchIds.includes(entry.branchId)
+      ) {
+        entry.endedAt = at
+      }
+    }
+    for (const branchId of branchIds) {
+      if (worksAt(db, staff.id, branchId)) continue
+      const placement: MockStaffBranch = {
+        id: `placement-${crypto.randomUUID()}`,
+        businessId: business.id,
+        profileId: staff.id,
+        branchId,
+        startedAt: at,
+        endedAt: null,
+        assignedBy: by.id,
+      }
+      db.staffBranches.push(placement)
+    }
+  }
+
+  /**
+   * For a sale made offline: could this person sell at this branch when it was
+   * made? The branch was open then, they worked there then, and their role
+   * allows selling (unless it changed after the sale).
+   */
+  function couldSellAt(db: MockDb, user: MockUser, branch: MockBranch, at: Date): boolean {
+    const when = at.toISOString()
+    if (!branch.active && !((branch.closedAt ?? '') >= when)) return false
+    if (user.role === 'owner') return true
+    const worked = db.staffBranches.some(
+      (entry) =>
+        entry.profileId === user.id &&
+        entry.branchId === branch.id &&
+        entry.startedAt <= when &&
+        (entry.endedAt === null || entry.endedAt > when),
+    )
+    return worked && (roleCan(roleOf(user), 'sell') || (user.staffRoleChangedAt ?? '') > when)
+  }
+
+  /** Reports and the dashboard: one branch they may view, or every branch (owners). */
+  function reportBranch(
+    db: MockDb,
+    business: MockBusiness,
+    user: MockUser,
+    branchId: string | null | undefined,
+  ): MockBranch | null {
+    if (!branchId) {
+      if (user.role !== 'owner') fail('permission_denied')
+      return null
+    }
+    const branch = readableBranch(db, business, user, branchId)
+    requireAt(db, user, branch.id, 'view_sales')
     return branch
   }
 
@@ -1038,7 +1217,8 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         return sortBranches(
           db.branches.filter(
             (branch) =>
-              branch.businessId === business.id && (branch.active || user.role === 'owner'),
+              branch.businessId === business.id &&
+              (user.role === 'owner' || (branch.active && worksAt(db, user.id, branch.id))),
           ),
         ).map(toBranch)
       },
@@ -1106,6 +1286,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
           if (verdict !== 'ok') fail(verdict)
         }
         branch.active = active
+        branch.closedAt = active ? null : now().toISOString()
         store.write(db)
         return toBranch(branch)
       },
@@ -1457,7 +1638,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
     stock: {
       async restock(input) {
         const db = await begin()
-        const { user, business } = requireMember(db, ['owner'])
+        const { user, business } = requireMember(db, ['owner', 'staff'])
         if (!input.clientId) fail('validation')
 
         // Already saved: a retry or a double tap. Nothing is added twice.
@@ -1467,6 +1648,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         if (existing) return { restockId: existing.id }
 
         const branch = branchForAction(db, business, input.branchId)
+        requireAt(db, user, branch.id, 'stock')
         const today = todayKey(business)
         const supplier = optional(input.supplier, STOCK_LIMITS.supplierMax)
         const note = optional(input.note, STOCK_LIMITS.noteMax)
@@ -1513,7 +1695,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
 
       async adjust(input) {
         const db = await begin()
-        const { user, business } = requireMember(db, ['owner'])
+        const { user, business } = requireMember(db, ['owner', 'staff'])
         const note = optional(input.note, STOCK_LIMITS.noteMax)
         if (
           !isAdjustReason(input.reason) ||
@@ -1524,6 +1706,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
           fail('validation')
         }
         const branch = branchForAction(db, business, input.branchId)
+        requireAt(db, user, branch.id, 'stock')
         const target = stockTarget(db, business, input, { allowArchived: true })
         const key: StockKey =
           target.kind === 'item' ? { itemId: target.record.id } : { supplyId: target.record.id }
@@ -1548,11 +1731,15 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
 
       async movements(filter) {
         const db = await begin()
-        const { business } = requireMember(db, ['owner'])
+        const { user, business } = requireMember(db, ['owner', 'staff'])
+        // Only the branches whose stock this person may see.
+        const visible = branchIdsWhere(db, user, 'view_stock')
+        if (visible.length === 0) fail('permission_denied')
         const rows = db.stockMovements
           .filter(
             (move) =>
               move.businessId === business.id &&
+              visible.includes(move.branchId) &&
               (!filter.branchId || move.branchId === filter.branchId) &&
               (!filter.itemId || move.itemId === filter.itemId) &&
               (!filter.supplyId || move.supplyId === filter.supplyId) &&
@@ -1570,10 +1757,10 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
     reports: {
       async dashboard(branchId) {
         const db = await begin()
-        const { user, business } = requireMember(db, ['owner'])
+        const { user, business } = requireMember(db, ['owner', 'staff'])
         const today = todayKey(business)
         // One branch, or every branch together; low stock is a branch's (the main one for all).
-        const branch = branchId ? readableBranch(db, business, user, branchId) : null
+        const branch = reportBranch(db, business, user, branchId)
         const stockBranch = branch ?? mainBranchOf(db, business.id)
         const orders = db.orders.filter(
           (order) => order.businessId === business.id && (!branch || order.branchId === branch.id),
@@ -1609,12 +1796,14 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
 
       async summary(range, branchId) {
         const db = await begin()
-        const { user, business } = requireMember(db, ['owner'])
+        const { user, business } = requireMember(db, ['owner', 'staff'])
         if (!isValidRange(range)) fail('validation')
-        const branch = branchId ? readableBranch(db, business, user, branchId) : null
+        const branch = reportBranch(db, business, user, branchId)
+        // Cost prices are the owner's alone: without them there is no stock value.
+        const owner = user.role === 'owner'
         const costs = Object.fromEntries(
           db.itemCosts
-            .filter((cost) => cost.businessId === business.id)
+            .filter((cost) => owner && cost.businessId === business.id)
             .map((cost) => [cost.itemId, cost.costPrice]),
         )
         // Stock now: at the branch, or across every branch.
@@ -1636,7 +1825,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
               .map((supply) => ({ ...supply, quantity: stockOf({ supplyId: supply.id }) })),
             costs: Object.fromEntries(
               db.supplyCosts
-                .filter((cost) => cost.businessId === business.id)
+                .filter((cost) => owner && cost.businessId === business.id)
                 .map((cost) => [cost.supplyId, cost.costPrice]),
             ),
             sales: db.stockMovements.filter(
@@ -1649,9 +1838,9 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
 
       async exportOrders(range, branchId) {
         const db = await begin()
-        const { user, business } = requireMember(db, ['owner'])
+        const { user, business } = requireMember(db, ['owner', 'staff'])
         if (!isValidRange(range)) fail('validation')
-        const branch = branchId ? readableBranch(db, business, user, branchId) : null
+        const branch = reportBranch(db, business, user, branchId)
         const matching = db.orders
           .filter(
             (order) =>
@@ -1736,6 +1925,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         const paymentReference = optional(input.paymentReference, ORDER_LIMITS.paymentReferenceMax)
         const note = optional(input.note, ORDER_LIMITS.noteMax)
         const branch = branchForAction(db, business, input.branchId)
+        requireAt(db, user, branch.id, 'sell')
 
         // Names and prices come from the item list now, never from the cart.
         const records = new Map(
@@ -1871,6 +2061,9 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
                   candidate.id === input.branchId && candidate.businessId === business.id,
               )
         if (!branch) fail('validation')
+        // The person must have been able to sell there when the sale was made,
+        // so a later change can't block a genuine sale, or move it.
+        if (!couldSellAt(db, user, branch, sold.at)) fail('permission_denied')
 
         // Every item must be this business's, on sale or not: the sale happened.
         const records = new Map(
@@ -1986,11 +2179,12 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         const order = db.orders.find(
           (candidate) => candidate.id === orderId && candidate.businessId === business.id,
         )
-        // Staff may open only their own orders from today.
+        // Staff open their own orders from today, and those of branches whose sales they may see.
         if (
           !order ||
           (user.role === 'staff' &&
-            (order.staffId !== user.id || order.dateKey !== todayKey(business)))
+            (order.staffId !== user.id || order.dateKey !== todayKey(business)) &&
+            !branchIdsWhere(db, user, 'view_sales').includes(order.branchId))
         ) {
           fail('not_found')
         }
@@ -1999,16 +2193,20 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
 
       async list(filter) {
         const db = await begin()
-        const { business } = requireMember(db, ['owner'])
+        const { user, business } = requireMember(db, ['owner', 'staff'])
         if (!isDateKey(filter.from) || !isDateKey(filter.to) || filter.from > filter.to) {
           fail('validation')
         }
+        // Only the branches whose sales this person may see.
+        const visible = branchIdsWhere(db, user, 'view_sales')
+        if (visible.length === 0) fail('permission_denied')
         const searchNumber = filter.search?.replace(/[#\s]/g, '')
         const wanted = searchNumber ? Number.parseInt(searchNumber, 10) : null
         const rows = db.orders
           .filter(
             (order) =>
               order.businessId === business.id &&
+              visible.includes(order.branchId) &&
               order.dateKey >= filter.from &&
               order.dateKey <= filter.to &&
               (!filter.branchId || order.branchId === filter.branchId) &&
@@ -2024,7 +2222,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
 
       async void({ orderId, reason }) {
         const db = await begin()
-        const { user, business } = requireMember(db, ['owner'])
+        const { user, business } = requireMember(db, ['owner', 'staff'])
         const order = db.orders.find(
           (candidate) => candidate.id === orderId && candidate.businessId === business.id,
         )
@@ -2032,6 +2230,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         const why = cleanText(reason)
         if (!why || why.length > STOCK_LIMITS.voidReasonMax) fail('validation')
         if (order.status !== 'completed') fail('conflict')
+        requireAt(db, user, order.branchId, 'void')
 
         // Stock goes back by reversing this order's own sale entries, items and supplies
         // alike, so a later change to what an item uses never corrupts an old order.
@@ -2073,11 +2272,12 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
       async list() {
         const db = await begin()
         const { user, business } = requireMember(db, ['owner', 'staff'])
+        const visible = branchIdsWhere(db, user, 'view_sales')
         return db.heldOrders
           .filter(
             (held) =>
               held.businessId === business.id &&
-              (user.role === 'owner' || held.staffId === user.id),
+              (held.staffId === user.id || visible.includes(held.branchId)),
           )
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
           .map((held) => toHeldOrder(db, held))
@@ -2111,9 +2311,11 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         }
         if (held) {
           // An edited hold keeps its branch.
+          requireAt(db, user, held.branchId, 'sell')
           Object.assign(held, { lines, customerName, customerPhone, note, updatedAt: at })
         } else {
           const branch = branchForAction(db, business, input.branchId)
+          requireAt(db, user, branch.id, 'sell')
           held = {
             id: `held-${crypto.randomUUID()}`,
             businessId: business.id,
@@ -2151,10 +2353,21 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
     staff: {
       async list() {
         const db = await begin()
-        const { business } = requireMember(db, ['owner'])
-        return db.users
-          .filter((user) => user.businessId === business.id && user.role === 'staff')
-          .map(toStaffMember)
+        const { user, business } = requireMember(db, ['owner', 'staff'])
+        const everyone = db.users.filter(
+          (person) => person.businessId === business.id && person.role === 'staff',
+        )
+        if (user.role === 'owner') {
+          return everyone
+            .map((person) => toStaffMember(db, person))
+            .sort((a, b) => a.displayName.localeCompare(b.displayName))
+        }
+        // Managers see the staff at their branches, and only those branches.
+        const theirs = branchIdsWhere(db, user, 'manage_staff')
+        if (theirs.length === 0) fail('permission_denied')
+        return everyone
+          .map((person) => toStaffMember(db, person, theirs))
+          .filter((member) => member.branchIds.length > 0)
           .sort((a, b) => a.displayName.localeCompare(b.displayName))
       },
 
@@ -2169,16 +2382,25 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         if (input.password.length < PASSWORD_MIN || input.password.length > PASSWORD_MAX) {
           fail('weak_password')
         }
+        if (input.staffRole !== undefined && !isStaffRole(input.staffRole)) fail('validation')
         if (
           db.users.some((user) => user.businessId === business.id && user.username === username)
         ) {
           fail('username_taken')
         }
+        const branchIds = staffBranchChoice(
+          db,
+          business,
+          input.branchIds ?? [mainBranchOf(db, business.id).id],
+          null,
+        )
 
         const salt = newSalt()
+        const at = now().toISOString()
         const staff: MockUser = {
           id: `user-${crypto.randomUUID()}`,
           role: 'staff',
+          staffRole: input.staffRole ?? 'sales',
           businessId: business.id,
           email: null,
           username,
@@ -2186,22 +2408,20 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
           active: true,
           passwordSalt: salt,
           passwordHash: await hashPassword(input.password, salt),
-          createdAt: now().toISOString(),
+          createdAt: at,
           createdBy: owner.id,
           lastLoginAt: null,
         }
         db.users.push(staff)
+        placeStaff(db, business, staff, branchIds, owner)
         store.write(db)
-        return toStaffMember(staff)
+        return toStaffMember(db, staff)
       },
 
       async resetPassword({ staffId, newPassword }) {
         const db = await begin()
-        const { business } = requireMember(db, ['owner'])
-        const staff = db.users.find(
-          (user) => user.id === staffId && user.businessId === business.id && user.role === 'staff',
-        )
-        if (!staff) fail('not_found')
+        const { user, business } = requireMember(db, ['owner', 'staff'])
+        const staff = manageableStaff(db, user, business, staffId)
         if (newPassword.length < PASSWORD_MIN || newPassword.length > PASSWORD_MAX)
           fail('weak_password')
         const salt = newSalt()
@@ -2212,14 +2432,46 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
 
       async setActive({ staffId, active }) {
         const db = await begin()
-        const { business } = requireMember(db, ['owner'])
-        const staff = db.users.find(
-          (user) => user.id === staffId && user.businessId === business.id && user.role === 'staff',
-        )
-        if (!staff) fail('not_found')
+        const { user, business } = requireMember(db, ['owner', 'staff'])
+        const staff = manageableStaff(db, user, business, staffId)
         staff.active = active
         store.write(db)
-        return toStaffMember(staff)
+        return toStaffMember(
+          db,
+          staff,
+          user.role === 'owner' ? undefined : branchIdsWhere(db, user, 'manage_staff'),
+        )
+      },
+
+      async setRole({ staffId, staffRole }) {
+        const db = await begin()
+        const { business } = requireMember(db, ['owner'])
+        if (!isStaffRole(staffRole)) fail('validation')
+        const staff = db.users.find(
+          (person) =>
+            person.id === staffId && person.businessId === business.id && person.role === 'staff',
+        )
+        if (!staff) fail('not_found')
+        if ((staff.staffRole ?? 'sales') !== staffRole) {
+          staff.staffRole = staffRole
+          staff.staffRoleChangedAt = now().toISOString()
+          store.write(db)
+        }
+        return toStaffMember(db, staff)
+      },
+
+      async setBranches({ staffId, branchIds }) {
+        const db = await begin()
+        const { user: owner, business } = requireMember(db, ['owner'])
+        const staff = db.users.find(
+          (person) =>
+            person.id === staffId && person.businessId === business.id && person.role === 'staff',
+        )
+        const wanted = staffBranchChoice(db, business, branchIds, staff ?? null)
+        if (!staff) fail('not_found')
+        placeStaff(db, business, staff, wanted, owner)
+        store.write(db)
+        return toStaffMember(db, staff)
       },
     },
 

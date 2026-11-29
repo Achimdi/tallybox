@@ -739,6 +739,8 @@ export type Database = {
           id: string
           last_login_at: string | null
           role: string
+          staff_role: string | null
+          staff_role_changed_at: string | null
           username: string | null
         }
         Insert: {
@@ -750,6 +752,8 @@ export type Database = {
           id: string
           last_login_at?: string | null
           role: string
+          staff_role?: string | null
+          staff_role_changed_at?: string | null
           username?: string | null
         }
         Update: {
@@ -761,6 +765,8 @@ export type Database = {
           id?: string
           last_login_at?: string | null
           role?: string
+          staff_role?: string | null
+          staff_role_changed_at?: string | null
           username?: string | null
         }
         Relationships: [
@@ -834,6 +840,44 @@ export type Database = {
             columns: ['business_id']
             isOneToOne: false
             referencedRelation: 'businesses'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      staff_branches: {
+        Row: {
+          assigned_by: string | null
+          branch_id: string
+          business_id: string
+          ended_at: string | null
+          id: string
+          profile_id: string
+          started_at: string
+        }
+        Insert: {
+          assigned_by?: string | null
+          branch_id: string
+          business_id: string
+          ended_at?: string | null
+          id?: string
+          profile_id: string
+          started_at?: string
+        }
+        Update: {
+          assigned_by?: string | null
+          branch_id?: string
+          business_id?: string
+          ended_at?: string | null
+          id?: string
+          profile_id?: string
+          started_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'staff_branches_profile_id_fkey'
+            columns: ['profile_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
             referencedColumns: ['id']
           },
         ]
@@ -1268,6 +1312,14 @@ export type Database = {
       set_default_branch: { Args: { p_branch_id: string }; Returns: undefined }
       set_staff_active: {
         Args: { p_active: boolean; p_staff_id: string }
+        Returns: undefined
+      }
+      set_staff_branches: {
+        Args: { p_branch_ids: string[]; p_staff_id: string }
+        Returns: undefined
+      }
+      set_staff_role: {
+        Args: { p_role: string; p_staff_id: string }
         Returns: undefined
       }
       staff_precheck: {

@@ -5,6 +5,7 @@ import type { MovementType } from '@/domain/stock'
 import type { RateCounters } from '@/domain/rateLimit'
 import type { WatermarkSettings } from '@/domain/receiptWatermark'
 import type { OfflineFlag } from '@/domain/offline'
+import type { StaffRole } from '@/domain/permissions'
 
 /**
  * The mock's "database": one JSON document kept in this browser.
@@ -16,7 +17,7 @@ import type { OfflineFlag } from '@/domain/offline'
 
 export const STORAGE_KEY = 'tb.demo.v1'
 // Bump when the shape changes: older demo data in a browser is then replaced by the new seed.
-const VERSION = 6
+const VERSION = 7
 
 export interface MockBusiness {
   id: string
@@ -60,6 +61,8 @@ export interface MockBranch {
   isDefault: boolean
   active: boolean
   createdAt: string
+  /** When it was closed (missing or null while open). */
+  closedAt?: string | null
 }
 
 /**
@@ -93,6 +96,21 @@ export interface MockUser {
   createdAt: string
   createdBy: string | null
   lastLoginAt: string | null
+  /** Staff only (missing: sales staff). */
+  staffRole?: StaffRole
+  /** When the staff role last changed. */
+  staffRoleChangedAt?: string | null
+}
+
+/** Where a staff member works: ended rows are kept as history. */
+export interface MockStaffBranch {
+  id: string
+  businessId: string
+  profileId: string
+  branchId: string
+  startedAt: string
+  endedAt: string | null
+  assignedBy: string | null
 }
 
 export interface MockActivationCode {
@@ -284,6 +302,7 @@ export interface MockDb {
   branches: MockBranch[]
   branchStock: MockBranchStock[]
   users: MockUser[]
+  staffBranches: MockStaffBranch[]
   activationCodes: MockActivationCode[]
   items: MockItem[]
   itemCosts: MockItemCost[]

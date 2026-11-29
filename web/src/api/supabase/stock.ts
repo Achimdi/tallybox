@@ -19,6 +19,7 @@ import {
   pageRange,
   readQuery,
   requireSignedInRole,
+  requireStaffCan,
   type Role,
   type SupabaseApiOptions,
   type TallyboxClient,
@@ -445,7 +446,8 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
     },
 
     async movements(filter) {
-      await requireRole(['owner'])
+      // The read rules show each person only the branches whose stock they may see.
+      await requireStaffCan(client, await requireRole(['owner', 'staff']), 'view_stock')
       const range = pageRange(filter.offset, filter.limit)
       let query = client
         .from('stock_movements')
