@@ -124,7 +124,7 @@ select is(
   public.get_session_state() - '{user_id,branches}'::text[],
   '{"kind":"member","role":"owner","display_name":"Owner A","username":null,"active":true,"access":"ok",
     "business":{"id":"b0000000-0000-0000-0000-00000000000a","name":"Shop A","business_code":"shop-a","currency_code":"NGN","timezone":"UTC","access_ends_at":null,
-      "branches_enabled":false,"max_branches":1}}'::jsonb,
+      "branches_enabled":false,"max_branches":1},"staff_role":null}'::jsonb,
   'owner A gets their own session state'
 );
 

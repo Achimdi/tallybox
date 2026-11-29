@@ -115,7 +115,10 @@ select bag_eq(
     'update_branch',
     'set_branch_active',
     'set_default_branch',
-    'admin_set_branch_limits'
+    'admin_set_branch_limits',
+    -- Staff roles and branches (owner)
+    'set_staff_role',
+    'set_staff_branches'
   ],
   'signed-in users can run only the functions meant for them'
 );
@@ -127,8 +130,8 @@ select bag_eq(
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'private' and has_function_privilege('authenticated', p.oid, 'EXECUTE')
   $$,
-  array['my_business_id', 'my_role', 'my_today'],
-  'of the private helpers, signed-in users can run only the three that policies use'
+  array['my_business_id', 'my_role', 'my_today', 'my_branches'],
+  'of the private helpers, signed-in users can run only the four that policies use'
 );
 
 select is(

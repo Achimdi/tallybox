@@ -12,10 +12,11 @@ insert into public.businesses (id, name, business_code, owner_id, timezone) valu
   ('b0000000-0000-0000-0000-00000000000a', 'Shop A', 'shop-a', 'aaaaaaaa-0000-0000-0000-0000000000a1', 'Africa/Lagos'),
   ('b0000000-0000-0000-0000-00000000000b', 'Shop B', 'shop-b', 'aaaaaaaa-0000-0000-0000-0000000000b1', 'UTC');
 
-insert into public.profiles (id, business_id, role, username, display_name) values
-  ('aaaaaaaa-0000-0000-0000-0000000000a1', 'b0000000-0000-0000-0000-00000000000a', 'owner', null, 'Owner A'),
-  ('aaaaaaaa-0000-0000-0000-0000000000a2', 'b0000000-0000-0000-0000-00000000000a', 'staff', 'ada', 'Ada'),
-  ('aaaaaaaa-0000-0000-0000-0000000000b1', 'b0000000-0000-0000-0000-00000000000b', 'owner', null, 'Owner B');
+-- Ada joined a month ago: her sales below were made while she worked here.
+insert into public.profiles (id, business_id, role, username, display_name, created_at) values
+  ('aaaaaaaa-0000-0000-0000-0000000000a1', 'b0000000-0000-0000-0000-00000000000a', 'owner', null, 'Owner A', now() - interval '30 days'),
+  ('aaaaaaaa-0000-0000-0000-0000000000a2', 'b0000000-0000-0000-0000-00000000000a', 'staff', 'ada', 'Ada', now() - interval '30 days'),
+  ('aaaaaaaa-0000-0000-0000-0000000000b1', 'b0000000-0000-0000-0000-00000000000b', 'owner', null, 'Owner B', now() - interval '30 days');
 
 -- Water counts its own 10; Coke uses a shared bottle (5 counted).
 select tests.authenticate_as('aaaaaaaa-0000-0000-0000-0000000000a1');

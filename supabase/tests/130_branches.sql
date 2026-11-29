@@ -127,6 +127,12 @@ select throws_ok(
   'P0001', 'branch_code_taken', 'or a code'
 );
 select public.create_branch('e0000000-0000-0000-0000-000000000003', 'Ikeja', 'ikeja', null, null);
+-- Ada works at every branch.
+select public.set_staff_branches('aaaaaaaa-0000-0000-0000-0000000000a2', array[
+  current_setting('tests.main_a')::uuid,
+  'e0000000-0000-0000-0000-000000000002'::uuid,
+  'e0000000-0000-0000-0000-000000000003'::uuid
+]);
 
 -- ---------------------------------------------------------------------------
 -- Stock is kept per branch
@@ -355,7 +361,7 @@ select is(
   'and only open ones come with their session'
 );
 select is(
-  public.create_offline_order('f2000000-0000-0000-0000-000000000005', 'OFF-K7QM-0001', now() - interval '1 hour',
+  public.create_offline_order('f2000000-0000-0000-0000-000000000005', 'OFF-K7QM-0001', now(),
     '[{"item_id":"c0000000-0000-0000-0000-000000000003","quantity":1,"unit_price":80000,"name":"Bread"}]',
     'cash', null, null, null, null, 'e0000000-0000-0000-0000-000000000003') ->> 'branch_id',
   'e0000000-0000-0000-0000-000000000003',
