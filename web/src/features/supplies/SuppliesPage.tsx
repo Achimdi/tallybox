@@ -9,6 +9,7 @@ import { SkeletonList } from '@/components/Skeleton'
 import { EmptyState, ErrorState } from '@/components/states'
 import { StatusChip } from '@/components/StatusChip'
 import { joinNames } from '@/domain/supplies'
+import { Can } from '@/features/auth/permissions'
 import { stockStatus } from '@/lib/stock'
 import { useSupplies } from './api'
 import { BranchPicker } from '@/features/branches/BranchPicker'
@@ -79,7 +80,11 @@ export default function SuppliesPage() {
         <EmptyState
           title="No supplies yet"
           description="Add a supply when several items share packaging or materials, for example 300 ml bottles used by every drink. Then choose it on each item."
-          action={<ButtonLink to="/owner/supplies/new">Add supply</ButtonLink>}
+          action={
+            <Can action="owner">
+              <ButtonLink to="/owner/supplies/new">Add supply</ButtonLink>
+            </Can>
+          }
         />
       </div>
     )
@@ -128,19 +133,23 @@ export default function SuppliesPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <ButtonLink
-            to="/owner/restock"
-            variant="secondary"
-            leadingIcon={<Truck aria-hidden="true" className="size-5" />}
-          >
-            Restock
-          </ButtonLink>
-          <ButtonLink
-            to="/owner/supplies/new"
-            leadingIcon={<Plus aria-hidden="true" className="size-5" />}
-          >
-            Add supply
-          </ButtonLink>
+          <Can action="stock">
+            <ButtonLink
+              to="/owner/restock"
+              variant="secondary"
+              leadingIcon={<Truck aria-hidden="true" className="size-5" />}
+            >
+              Restock
+            </ButtonLink>
+          </Can>
+          <Can action="owner">
+            <ButtonLink
+              to="/owner/supplies/new"
+              leadingIcon={<Plus aria-hidden="true" className="size-5" />}
+            >
+              Add supply
+            </ButtonLink>
+          </Can>
         </div>
       </header>
       <BranchPicker mode="stock" hint="Stock shown is this branch's." />

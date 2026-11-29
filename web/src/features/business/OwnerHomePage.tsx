@@ -21,6 +21,7 @@ import { StatusChip } from '@/components/StatusChip'
 import { ACCESS_GRACE_DAYS, accessEndsSoon, DAY_MS, daysUntilAccessEnds } from '@/domain/access'
 import { PAYMENT_METHODS } from '@/domain/orders'
 import { trendAgainst } from '@/domain/reports'
+import { Can, useCan } from '@/features/auth/permissions'
 import { useSessionUser } from '@/features/auth/session'
 import { BranchPicker } from '@/features/branches/BranchPicker'
 import { useBranchChoice } from '@/features/branches/selection'
@@ -49,12 +50,15 @@ export default function OwnerHomePage() {
   const choice = useBranchChoice()
   const dashboard = useDashboard(choice.viewBranchId, { enabled: !choice.loading })
   const items = useItems(choice.stockBranchId, { enabled: !choice.loading })
-  const staff = useStaffList()
+  const can = useCan()
+  const owner = can('owner')
+  const staff = useStaffList({ enabled: owner })
 
   const daysLeft = daysUntilAccessEnds(user.accessEndsAt, new Date())
-  const showAccessBanner = accessEndsSoon(user.accessEndsAt, new Date())
-  const needsItems = items.data !== undefined && items.data.length === 0
-  const needsStaff = staff.data !== undefined && staff.data.length === 0
+  // Getting set up and the access period are the owner's business.
+  const showAccessBanner = owner && accessEndsSoon(user.accessEndsAt, new Date())
+  const needsItems = owner && items.data !== undefined && items.data.length === 0
+  const needsStaff = owner && staff.data !== undefined && staff.data.length === 0
   const endsOn = user.accessEndsAt ? new Date(user.accessEndsAt) : null
 
   return (
@@ -64,7 +68,11 @@ export default function OwnerHomePage() {
           <h1 className="text-title-lg text-ink">Dashboard</h1>
           <p className="text-body text-ink-muted">
             {dashboard.data ? formatDateKey(dashboard.data.today.dateKey) : 'Today'}
-            {choice.multi ? ` · ${choice.viewBranch?.name ?? 'All branches'}` : ''}
+            {choice.viewBranch
+              ? ` · ${choice.viewBranch.name}`
+              : choice.multi
+                ? ' · All branches'
+                : ''}
           </p>
         </div>
         <BranchPicker mode="view" />
@@ -86,28 +94,36 @@ export default function OwnerHomePage() {
         />
       ) : null}
 
-      <nav aria-label="Quick actions" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <ButtonLink
-          to="/owner/new-order"
-          leadingIcon={<CirclePlus aria-hidden="true" className="size-5" />}
-        >
-          New order
-        </ButtonLink>
-        <ButtonLink
-          to="/owner/restock"
-          variant="secondary"
-          leadingIcon={<Truck aria-hidden="true" className="size-5" />}
-        >
-          Restock
-        </ButtonLink>
-        <ButtonLink
-          to="/owner/items/new"
-          variant="secondary"
-          leadingIcon={<PackagePlus aria-hidden="true" className="size-5" />}
-        >
-          Add item
-        </ButtonLink>
-      </nav>
+      {can('sell') || can('stock') ? (
+        <nav aria-label="Quick actions" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Can action="sell">
+            <ButtonLink
+              to="/owner/new-order"
+              leadingIcon={<CirclePlus aria-hidden="true" className="size-5" />}
+            >
+              New order
+            </ButtonLink>
+          </Can>
+          <Can action="stock">
+            <ButtonLink
+              to="/owner/restock"
+              variant="secondary"
+              leadingIcon={<Truck aria-hidden="true" className="size-5" />}
+            >
+              Restock
+            </ButtonLink>
+          </Can>
+          <Can action="owner">
+            <ButtonLink
+              to="/owner/items/new"
+              variant="secondary"
+              leadingIcon={<PackagePlus aria-hidden="true" className="size-5" />}
+            >
+              Add item
+            </ButtonLink>
+          </Can>
+        </nav>
+      ) : null}
 
       {needsItems || needsStaff ? (
         <section className="flex flex-col gap-3">
@@ -253,12 +269,14 @@ export default function OwnerHomePage() {
           <section className="flex flex-col gap-3">
             <SectionHeader
               title={
-                choice.multi ? `Low on stock at ${choice.stockBranch?.name ?? ''}` : 'Low on stock'
+                choice.stockBranch ? `Low on stock at ${choice.stockBranch.name}` : 'Low on stock'
               }
               action={
-                <ButtonLink to="/owner/restock" variant="ghost">
-                  Restock
-                </ButtonLink>
+                can('stock') ? (
+                  <ButtonLink to="/owner/restock" variant="ghost">
+                    Restock
+                  </ButtonLink>
+                ) : undefined
               }
             />
             {dashboard.data.lowStock.length === 0 && dashboard.data.lowSupplies.length === 0 ? (

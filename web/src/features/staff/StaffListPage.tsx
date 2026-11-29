@@ -5,6 +5,9 @@ import { ListGroup, ListItem } from '@/components/ListItem'
 import { SkeletonList } from '@/components/Skeleton'
 import { EmptyState, ErrorState } from '@/components/states'
 import { StatusChip } from '@/components/StatusChip'
+import { staffRoleLabel } from '@/domain/permissions'
+import { useCan } from '@/features/auth/permissions'
+import { useBranches } from '@/features/branches/api'
 import { useSessionUser } from '@/features/auth/session'
 import { formatDateTime } from '@/lib/dates'
 import { useStaffList } from './api'
@@ -13,7 +16,15 @@ import { useStaffList } from './api'
 export default function StaffListPage() {
   const user = useSessionUser()
   const timezone = user.timezone ?? 'UTC'
+  const owner = useCan()('owner')
   const staff = useStaffList()
+  const branches = useBranches()
+  const multi = (branches.data?.length ?? 0) > 1
+  const branchNames = (ids: readonly string[]) =>
+    ids
+      .map((id) => branches.data?.find((branch) => branch.id === id)?.name)
+      .filter(Boolean)
+      .join(', ')
 
   let body
   if (staff.isPending) {
@@ -30,7 +41,9 @@ export default function StaffListPage() {
         <EmptyState
           title="No staff accounts yet"
           description="Create one for each person who takes orders. They sign in with your business code and their own username."
-          action={<ButtonLink to="/owner/staff/new">Create staff account</ButtonLink>}
+          action={
+            owner ? <ButtonLink to="/owner/staff/new">Create staff account</ButtonLink> : undefined
+          }
         />
       </div>
     )
@@ -43,11 +56,16 @@ export default function StaffListPage() {
             to={`/owner/staff/${member.id}`}
             title={member.displayName}
             subtitle={[
-              member.username,
+              member.id === user.id ? `${member.username} (you)` : member.username,
+              staffRoleLabel(member.staffRole),
+              multi ? branchNames(member.branchIds) : null,
               member.lastLoginAt
                 ? `Last signed in ${formatDateTime(new Date(member.lastLoginAt), timezone)}`
                 : 'Never signed in',
-            ].join(' · ')}
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            wrap
             trailing={
               member.active ? (
                 <StatusChip status="active" />
@@ -71,7 +89,7 @@ export default function StaffListPage() {
             Business code: <span className="font-semibold text-ink">{user.businessCode}</span>
           </p>
         </div>
-        {staff.data && staff.data.length > 0 ? (
+        {owner && staff.data && staff.data.length > 0 ? (
           <ButtonLink
             to="/owner/staff/new"
             leadingIcon={<UserPlus aria-hidden="true" className="size-5" />}

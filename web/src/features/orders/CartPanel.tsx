@@ -118,7 +118,7 @@ export function CartPanel({ items, supplies, branchId, onDone }: CartPanelProps)
     }
     clear()
     onDone?.()
-    await navigate(`${portalBase(user.role)}/orders/offline/${input.clientOrderId}`)
+    await navigate(`${portalBase(user)}/orders/offline/${input.clientOrderId}`)
   }
 
   const confirm = async () => {
@@ -144,7 +144,7 @@ export function CartPanel({ items, supplies, branchId, onDone }: CartPanelProps)
       setConfirming(false)
       clear()
       onDone?.()
-      await navigate(`${portalBase(user.role)}/orders/${order.id}/done`)
+      await navigate(`${portalBase(user)}/orders/${order.id}/done`)
     } catch (thrown) {
       const appError = toAppError(thrown)
       // The connection dropped on the way: keep it on the phone instead. If the

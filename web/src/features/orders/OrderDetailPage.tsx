@@ -15,6 +15,7 @@ import { useToast } from '@/components/toast-context'
 import { OFFLINE_FLAG_LABEL } from '@/domain/offline'
 import { formatOrderNumber, paymentMethodLabel } from '@/domain/orders'
 import { STOCK_LIMITS } from '@/domain/stock'
+import { useCan } from '@/features/auth/permissions'
 import { useSessionUser } from '@/features/auth/session'
 import { branchNameOf, useBranchChoice } from '@/features/branches/selection'
 import { ReceiptActions } from '@/features/receipts/ReceiptActions'
@@ -111,10 +112,11 @@ function VoidOrder({ order }: { order: Order }) {
 export default function OrderDetailPage() {
   const { orderId = '' } = useParams()
   const user = useSessionUser()
+  const can = useCan()
   const branches = useBranchChoice()
   const currency = user.currencyCode ?? 'NGN'
   const timezone = user.timezone ?? 'UTC'
-  const back = `${portalBase(user.role)}/orders`
+  const back = `${portalBase(user)}/orders`
   const order = useOrder(orderId)
 
   if (order.isPending) {
@@ -226,7 +228,7 @@ export default function OrderDetailPage() {
       >
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Detail label="Time">{formatDateTime(new Date(data.createdAt), timezone)}</Detail>
-          {branches.multi ? (
+          {branchNameOf(branches, data.branchId) ? (
             <Detail label="Branch">{branchNameOf(branches, data.branchId)}</Detail>
           ) : null}
           <Detail label="Taken by">{data.staffName}</Detail>
@@ -248,7 +250,7 @@ export default function OrderDetailPage() {
         <ReceiptActions order={data} />
       </section>
 
-      {user.role === 'owner' && data.status === 'completed' ? (
+      {can('void') && data.status === 'completed' ? (
         <div>
           <VoidOrder order={data} />
         </div>

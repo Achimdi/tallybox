@@ -23,9 +23,13 @@ export function useSupplies(
 }
 
 /** Owner only: cost prices by supply id. */
-export function useSupplyCosts() {
+export function useSupplyCosts({ enabled = true }: StockQueryOptions = {}) {
   const api = useApi()
-  return useQuery({ queryKey: [...SUPPLIES_KEY, 'costs'], queryFn: () => api.supplies.costs() })
+  return useQuery({
+    queryKey: [...SUPPLIES_KEY, 'costs'],
+    queryFn: () => api.supplies.costs(),
+    enabled,
+  })
 }
 
 export function useUpsertSupply() {

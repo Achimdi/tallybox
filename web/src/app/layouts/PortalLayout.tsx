@@ -6,7 +6,8 @@ import { useSession } from '@/features/auth/session'
 import { OfflineSync } from '@/features/offline/OfflineSync'
 import { PendingSalesNotice } from '@/features/offline/PendingSales'
 import { useGuardedSignOut } from '@/features/offline/useGuardedSignOut'
-import { PORTAL_NAV, type Portal } from '../paths'
+import { staffRoleLabel } from '@/domain/permissions'
+import { portalNavFor, type Portal } from '../paths'
 import { PageTransition } from './PageTransition'
 
 const PORTAL_TITLE: Record<Portal, string> = {
@@ -26,10 +27,13 @@ interface PortalLayoutProps {
 export function PortalLayout({ portal }: PortalLayoutProps) {
   const { session } = useSession()
   const { signOut, dialog: signOutDialog } = useGuardedSignOut()
-  const items = PORTAL_NAV[portal]
+  const user = session.status === 'signed_in' ? session.user : null
+  const items = portalNavFor(portal, user)
   // Shops sell offline; the developer area has nothing to send.
   const sells = portal !== 'admin' && session.status === 'signed_in'
-  const user = session.status === 'signed_in' ? session.user : null
+  // Staff using the owner's screens are named by their role.
+  const title =
+    user?.role === 'staff' ? staffRoleLabel(user.staffRole ?? 'sales') : PORTAL_TITLE[portal]
 
   return (
     <div className="min-h-dvh md:pl-24">
@@ -50,7 +54,7 @@ export function PortalLayout({ portal }: PortalLayoutProps) {
               {user?.businessName ?? PORTAL_TITLE[portal]}
             </span>
             <span className="truncate text-caption text-ink-muted">
-              {user ? `${user.displayName} · ${PORTAL_TITLE[portal]}` : PORTAL_TITLE[portal]}
+              {user ? `${user.displayName} · ${title}` : title}
             </span>
           </div>
           <button

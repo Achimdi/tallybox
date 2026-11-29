@@ -12,11 +12,15 @@ import { ErrorState } from '@/components/states'
 import { StatusChip } from '@/components/StatusChip'
 import { useToast } from '@/components/toast-context'
 import { PASSWORD_MAX, PASSWORD_MIN } from '@/domain/rules'
+import { staffRoleLabel } from '@/domain/permissions'
+import { useCan } from '@/features/auth/permissions'
+import { useBranches } from '@/features/branches/api'
 import { useSessionUser } from '@/features/auth/session'
 import { formatDateTime } from '@/lib/dates'
 import { AppError, toAppError } from '@/lib/errors'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
 import { useResetStaffPassword, useSetStaffActive, useStaffList } from './api'
+import { RoleAndBranchesEditor } from './RoleAndBranches'
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -107,7 +111,10 @@ export default function StaffDetailPage() {
   const timezone = user.timezone ?? 'UTC'
   const toast = useToast()
   const online = useOnlineStatus()
+  const can = useCan()
+  const owner = can('owner')
   const staff = useStaffList()
+  const branches = useBranches()
   const setActive = useSetStaffActive()
   const [confirming, setConfirming] = useState(false)
 
@@ -133,6 +140,11 @@ export default function StaffDetailPage() {
       </div>
     )
   }
+
+  // Owners manage anyone; a manager the non-managers of their branches (the
+  // server checks they work only there).
+  const manageable =
+    owner || (can('manage_staff') && member.staffRole !== 'manager' && member.id !== user.id)
 
   const toggle = () => {
     setActive.mutate(
@@ -179,6 +191,15 @@ export default function StaffDetailPage() {
         <dl className="grid grid-cols-2 gap-4">
           <Detail label="Business code">{user.businessCode}</Detail>
           <Detail label="Username">{member.username}</Detail>
+          <Detail label="Role">{staffRoleLabel(member.staffRole)}</Detail>
+          {(branches.data?.length ?? 0) > 1 ? (
+            <Detail label="Works at">
+              {member.branchIds
+                .map((id) => branches.data?.find((branch) => branch.id === id)?.name)
+                .filter(Boolean)
+                .join(', ') || 'No branch'}
+            </Detail>
+          ) : null}
           <Detail label="Created">{formatDateTime(new Date(member.createdAt), timezone)}</Detail>
           <Detail label="Last signed in">
             {member.lastLoginAt ? formatDateTime(new Date(member.lastLoginAt), timezone) : 'Never'}
@@ -186,23 +207,33 @@ export default function StaffDetailPage() {
         </dl>
       </section>
 
-      {member.active ? <ResetPassword member={member} /> : null}
+      {owner && branches.data ? (
+        <RoleAndBranchesEditor
+          key={`${member.staffRole}:${member.branchIds.join()}`}
+          member={member}
+          branches={branches.data}
+        />
+      ) : null}
 
-      <Button
-        variant={member.active ? 'secondary' : 'primary'}
-        onClick={() => (member.active ? setConfirming(true) : toggle())}
-        loading={setActive.isPending && !confirming}
-        disabled={!online}
-        leadingIcon={
-          member.active ? (
-            <UserX aria-hidden="true" className="size-5" />
-          ) : (
-            <UserCheck aria-hidden="true" className="size-5" />
-          )
-        }
-      >
-        {member.active ? 'Turn off account' : 'Turn account back on'}
-      </Button>
+      {manageable && member.active ? <ResetPassword member={member} /> : null}
+
+      {manageable ? (
+        <Button
+          variant={member.active ? 'secondary' : 'primary'}
+          onClick={() => (member.active ? setConfirming(true) : toggle())}
+          loading={setActive.isPending && !confirming}
+          disabled={!online}
+          leadingIcon={
+            member.active ? (
+              <UserX aria-hidden="true" className="size-5" />
+            ) : (
+              <UserCheck aria-hidden="true" className="size-5" />
+            )
+          }
+        >
+          {member.active ? 'Turn off account' : 'Turn account back on'}
+        </Button>
+      ) : null}
 
       <ConfirmDialog
         open={confirming}

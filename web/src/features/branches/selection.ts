@@ -103,8 +103,13 @@ export function useBranchChoice(): BranchChoice {
   }
 }
 
-/** A branch's name for showing, or null in a single-branch business. */
-export function branchNameOf(choice: Pick<BranchChoice, 'branches' | 'multi'>, branchId: string) {
-  if (!choice.multi) return null
+/**
+ * A branch's name for showing, or null when the person sees only the main
+ * branch (a single-branch business shows no branch names anywhere).
+ */
+export function branchNameOf(choice: Pick<BranchChoice, 'branches'>, branchId: string) {
+  const onlyMain =
+    choice.branches.length === 0 || (choice.branches.length === 1 && choice.branches[0]!.isDefault)
+  if (onlyMain) return null
   return choice.branches.find((branch) => branch.id === branchId)?.name ?? 'Another branch'
 }

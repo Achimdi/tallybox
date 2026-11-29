@@ -88,3 +88,28 @@ test('the developer switches branches on, and the owner adds one', async ({ cont
   await expect(owner.getByText('2 of 2 open branches')).toBeVisible()
   await expect(owner.getByRole('link', { name: 'Add branch' })).toHaveCount(0)
 })
+
+test('the Lekki manager runs Lekki: its sales, and a void', async ({ page }) => {
+  await page.goto('/login/staff')
+  await page.getByRole('button', { name: /sunrise-demo \/ kemi/ }).click()
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page).toHaveURL('/owner/dashboard')
+  await expect(page.getByText(/Today · Lekki|· Lekki/).first()).toBeVisible()
+
+  await page.goto('/owner/orders')
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /^#\d{4}/ })
+    .first()
+    .click()
+  await expect(page.getByText('Lekki', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Void order' }).click()
+  const dialog = page.getByRole('alertdialog')
+  await dialog.getByLabel(/^Reason/).fill('Entered twice by mistake')
+  await dialog.getByRole('button', { name: 'Void order' }).click()
+  await expect(page.getByText('Entered twice by mistake')).toBeVisible()
+
+  // Business settings are the owner's.
+  await page.goto('/owner/settings')
+  await expect(page.getByRole('heading', { name: "You don't have access to this" })).toBeVisible()
+})

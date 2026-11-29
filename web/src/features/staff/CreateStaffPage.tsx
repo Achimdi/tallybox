@@ -17,12 +17,16 @@ import { Button, ButtonLink } from '@/components/Button'
 import { ListGroup, ListItem } from '@/components/ListItem'
 import { PasswordField } from '@/components/PasswordField'
 import { TextField } from '@/components/TextField'
+import type { StaffRole } from '@/domain/permissions'
 import { useSession } from '@/features/auth/session'
+import { useBranches } from '@/features/branches/api'
+import { mainBranch } from '@/domain/branches'
 import { useEntitlements } from '@/features/billing/useEntitlements'
 import { toAppError, userMessage, type AppError } from '@/lib/errors'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
 import type { StaffMember } from '@/api/types'
 import { useCreateStaff, useStaffList } from './api'
+import { RoleAndBranchesFields } from './RoleAndBranches'
 
 const schema = z.object({
   displayName: z
@@ -55,6 +59,13 @@ export default function CreateStaffPage() {
   const createStaff = useCreateStaff()
   const [error, setError] = useState<AppError | null>(null)
   const [created, setCreated] = useState<StaffMember | null>(null)
+  const branches = useBranches()
+  const [staffRole, setStaffRole] = useState<StaffRole>('sales')
+  // Null until the owner picks: the main branch.
+  const [chosenBranches, setChosenBranches] = useState<string[] | null>(null)
+  const main = branches.data ? (mainBranch(branches.data)?.id ?? null) : null
+  const branchIds = chosenBranches ?? (main ? [main] : [])
+  const [placementErrors, setPlacementErrors] = useState(false)
 
   const businessCode = session.status === 'signed_in' ? session.user.businessCode : null
 
@@ -71,10 +82,19 @@ export default function CreateStaffPage() {
 
   const onSubmit = handleSubmit(async (values) => {
     setError(null)
+    setPlacementErrors(true)
+    if (branches.data && branchIds.length === 0) return
     try {
-      const staff = await createStaff.mutateAsync(values)
+      const staff = await createStaff.mutateAsync({
+        ...values,
+        staffRole,
+        ...(branchIds.length > 0 ? { branchIds } : {}),
+      })
       setCreated(staff)
       reset()
+      setStaffRole('sales')
+      setChosenBranches(null)
+      setPlacementErrors(false)
     } catch (thrown) {
       const appError = toAppError(thrown)
       if (appError.code === 'username_taken' || appError.code === 'username_invalid') {
@@ -95,7 +115,7 @@ export default function CreateStaffPage() {
       <header className="flex flex-col gap-1">
         <h1 className="text-title-lg text-ink">Create staff account</h1>
         <p className="text-body text-ink-muted">
-          Staff can take orders. They can&apos;t see sales totals, reports or settings.
+          Choose what they can do. Only you see settings, prices and the whole business.
         </p>
       </header>
 
@@ -149,6 +169,14 @@ export default function CreateStaffPage() {
             hint={`At least ${PASSWORD_MIN} characters. They can change it after signing in.`}
             error={errors.password?.message}
             {...register('password')}
+          />
+          <RoleAndBranchesFields
+            staffRole={staffRole}
+            onStaffRole={setStaffRole}
+            branchIds={branchIds}
+            onBranchIds={setChosenBranches}
+            branches={branches.data ?? []}
+            showErrors={placementErrors}
           />
           <Button
             type="submit"

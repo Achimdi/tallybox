@@ -11,6 +11,7 @@ import { SearchBar } from '@/components/SearchBar'
 import { Skeleton } from '@/components/Skeleton'
 import { EmptyState, ErrorState } from '@/components/states'
 import { cartCount } from '@/domain/orders'
+import { useCan } from '@/features/auth/permissions'
 import { useSessionUser } from '@/features/auth/session'
 import { categoriesOf, matchesSearch } from '@/features/items/api'
 import { BranchPicker } from '@/features/branches/BranchPicker'
@@ -36,6 +37,7 @@ const ALL = '__all__'
  */
 export default function NewOrderPage() {
   const user = useSessionUser()
+  const can = useCan()
   const currency = user.currencyCode ?? 'NGN'
   // Live items when online, at the branch being worked in; this phone's saved copy when offline.
   const choice = useBranchChoice()
@@ -107,14 +109,12 @@ export default function NewOrderPage() {
         <EmptyState
           title="No items to sell yet"
           description={
-            user.role === 'owner'
+            can('owner')
               ? 'Add what you sell, with prices and stock.'
               : 'Ask the owner to add items.'
           }
           action={
-            user.role === 'owner' ? (
-              <ButtonLink to="/owner/items/new">Add item</ButtonLink>
-            ) : undefined
+            can('owner') ? <ButtonLink to="/owner/items/new">Add item</ButtonLink> : undefined
           }
         />
       </div>
@@ -187,7 +187,7 @@ export default function NewOrderPage() {
             tone="info"
             title={
               choice.multi && selling.branchId
-                ? `Selling offline at ${branchNameOf({ multi: true, branches: selling.branches }, selling.branchId)}`
+                ? `Selling offline at ${branchNameOf({ branches: selling.branches }, selling.branchId)}`
                 : 'Selling offline'
             }
             description={`From this phone's copy of your items${selling.savedAt ? `, saved ${formatDateTime(new Date(selling.savedAt), user.timezone ?? 'UTC')}` : ''}. Sales are kept here and sent when you're back online.`}

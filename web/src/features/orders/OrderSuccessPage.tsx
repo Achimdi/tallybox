@@ -14,7 +14,7 @@ import { portalBase } from './portal'
 export default function OrderSuccessPage() {
   const { orderId = '' } = useParams()
   const user = useSessionUser()
-  const base = portalBase(user.role)
+  const base = portalBase(user)
   const order = useOrder(orderId)
 
   if (order.isPending) {

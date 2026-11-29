@@ -13,6 +13,7 @@ import { ErrorState } from '@/components/states'
 import { StatusChip } from '@/components/StatusChip'
 import { useToast } from '@/components/toast-context'
 import { stockModeLabel } from '@/domain/supplies'
+import { useCan } from '@/features/auth/permissions'
 import { useSessionUser } from '@/features/auth/session'
 import { useMovements } from '@/features/stock/api'
 import { MovementList } from '@/features/stock/MovementList'
@@ -73,13 +74,14 @@ export default function ItemDetailPage() {
   const online = useOnlineStatus()
   const choice = useBranchChoice()
   const items = useItems(choice.stockBranchId, { enabled: !choice.loading })
-  const costs = useItemCosts()
+  const can = useCan()
+  const costs = useItemCosts({ enabled: can('owner') })
   const supplies = useSupplies(choice.stockBranchId, { enabled: !choice.loading })
   const history = useMovements(
     { itemId, ...(choice.stockBranchId ? { branchId: choice.stockBranchId } : {}) },
-    { enabled: !choice.loading },
+    { enabled: !choice.loading && can('view_stock') },
   )
-  const modeChanges = useStockModeChanges(itemId)
+  const modeChanges = useStockModeChanges(itemId, { enabled: can('owner') })
   const setArchived = useSetItemArchived()
   const [confirming, setConfirming] = useState(false)
 
@@ -161,14 +163,16 @@ export default function ItemDetailPage() {
             <Money minor={item.price} currency={currency} className="font-semibold" />
             {item.unit ? <span className="text-ink-muted"> per {item.unit}</span> : null}
           </Detail>
-          <Detail label="Cost price">
-            {cost !== undefined ? (
-              <Money minor={cost} currency={currency} />
-            ) : (
-              <span className="text-ink-muted">Not set</span>
-            )}
-            {margin !== null ? <span className="text-ink-muted"> · {margin}% margin</span> : null}
-          </Detail>
+          {can('owner') ? (
+            <Detail label="Cost price">
+              {cost !== undefined ? (
+                <Money minor={cost} currency={currency} />
+              ) : (
+                <span className="text-ink-muted">Not set</span>
+              )}
+              {margin !== null ? <span className="text-ink-muted"> · {margin}% margin</span> : null}
+            </Detail>
+          ) : null}
           <Detail label="Stock counted by">{stockModeLabel(item)}</Detail>
           <Detail label="Can be sold now">
             <span className="tabular-nums">
@@ -219,14 +223,16 @@ export default function ItemDetailPage() {
       </section>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <ButtonLink
-          to={`/owner/items/${item.id}/edit`}
-          variant="secondary"
-          leadingIcon={<Pencil aria-hidden="true" className="size-5" />}
-        >
-          Edit
-        </ButtonLink>
-        {item.active && item.tracksOwnStock ? (
+        {can('owner') ? (
+          <ButtonLink
+            to={`/owner/items/${item.id}/edit`}
+            variant="secondary"
+            leadingIcon={<Pencil aria-hidden="true" className="size-5" />}
+          >
+            Edit
+          </ButtonLink>
+        ) : null}
+        {can('stock') && item.active && item.tracksOwnStock ? (
           <ButtonLink
             to={`/owner/restock?item=${item.id}`}
             variant="secondary"
@@ -236,7 +242,7 @@ export default function ItemDetailPage() {
           </ButtonLink>
         ) : null}
         {/* Archived stock can still be counted, for example down to zero. */}
-        {item.tracksOwnStock ? (
+        {can('stock') && item.tracksOwnStock ? (
           <ButtonLink
             to={`/owner/items/${item.id}/adjust`}
             variant="secondary"
@@ -245,31 +251,33 @@ export default function ItemDetailPage() {
             Adjust
           </ButtonLink>
         ) : null}
-        <Button
-          variant="secondary"
-          onClick={() => (item.active ? setConfirming(true) : toggleArchived())}
-          disabled={!online}
-          loading={setArchived.isPending && !confirming}
-          leadingIcon={
-            item.active ? (
-              <Archive aria-hidden="true" className="size-5" />
-            ) : (
-              <RotateCcw aria-hidden="true" className="size-5" />
-            )
-          }
-        >
-          {item.active ? 'Archive' : 'Restore'}
-        </Button>
+        {can('owner') ? (
+          <Button
+            variant="secondary"
+            onClick={() => (item.active ? setConfirming(true) : toggleArchived())}
+            disabled={!online}
+            loading={setArchived.isPending && !confirming}
+            leadingIcon={
+              item.active ? (
+                <Archive aria-hidden="true" className="size-5" />
+              ) : (
+                <RotateCcw aria-hidden="true" className="size-5" />
+              )
+            }
+          >
+            {item.active ? 'Archive' : 'Restore'}
+          </Button>
+        ) : null}
       </div>
 
-      {item.tracksOwnStock || (history.data?.pages[0]?.total ?? 0) > 0 ? (
+      {can('view_stock') && (item.tracksOwnStock || (history.data?.pages[0]?.total ?? 0) > 0) ? (
         <section className="flex flex-col gap-3">
           <SectionHeader title="Stock history" />
           <MovementList movements={history} showItem={false} emptyTitle="No stock changes yet" />
         </section>
       ) : null}
 
-      <ModeChanges changes={modeChanges.data ?? []} />
+      {can('owner') ? <ModeChanges changes={modeChanges.data ?? []} /> : null}
 
       <ConfirmDialog
         open={confirming}

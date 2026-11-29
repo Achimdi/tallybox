@@ -26,7 +26,7 @@ export default function MyOrdersPage() {
   const user = useSessionUser()
   const currency = user.currencyCode ?? 'NGN'
   const timezone = user.timezone ?? 'UTC'
-  const base = portalBase(user.role)
+  const base = portalBase(user)
   const orders = useMyOrders()
   const held = useHeldOrders()
   const [tab, setTab] = useState<Tab>('today')

@@ -9,6 +9,7 @@ import { SearchBar } from '@/components/SearchBar'
 import { SkeletonList } from '@/components/Skeleton'
 import { EmptyState, ErrorState } from '@/components/states'
 import { StatusChip } from '@/components/StatusChip'
+import { Can } from '@/features/auth/permissions'
 import { useSessionUser } from '@/features/auth/session'
 import { StockLabel } from './StockLabel'
 import { categoriesOf, matchesSearch, useItems } from './api'
@@ -80,19 +81,23 @@ export default function OwnerItemsPage() {
           >
             Supplies
           </ButtonLink>
-          <ButtonLink
-            to="/owner/restock"
-            variant="secondary"
-            leadingIcon={<Truck aria-hidden="true" className="size-5" />}
-          >
-            Restock
-          </ButtonLink>
-          <ButtonLink
-            to="/owner/items/new"
-            leadingIcon={<PackagePlus aria-hidden="true" className="size-5" />}
-          >
-            Add item
-          </ButtonLink>
+          <Can action="stock">
+            <ButtonLink
+              to="/owner/restock"
+              variant="secondary"
+              leadingIcon={<Truck aria-hidden="true" className="size-5" />}
+            >
+              Restock
+            </ButtonLink>
+          </Can>
+          <Can action="owner">
+            <ButtonLink
+              to="/owner/items/new"
+              leadingIcon={<PackagePlus aria-hidden="true" className="size-5" />}
+            >
+              Add item
+            </ButtonLink>
+          </Can>
         </div>
       </header>
       <BranchPicker mode="stock" hint="Stock shown is this branch's." />
@@ -124,7 +129,11 @@ export default function OwnerItemsPage() {
           <EmptyState
             title="No items yet"
             description="Add what you sell, with prices and stock."
-            action={<ButtonLink to="/owner/items/new">Add item</ButtonLink>}
+            action={
+              <Can action="owner">
+                <ButtonLink to="/owner/items/new">Add item</ButtonLink>
+              </Can>
+            }
           />
         </div>
       ) : shown.length === 0 ? (

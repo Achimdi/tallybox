@@ -10,6 +10,7 @@ import {
   User,
 } from 'lucide-react'
 import type { NavItem } from '@/components/AppNav'
+import { permissionRole, roleCan, type Action, type StaffRole } from '@/domain/permissions'
 import type { Role } from '@/features/auth/session'
 
 /** Each role has its own area of the app, and each area has its own navigation. */
@@ -21,15 +22,14 @@ export const PORTAL_FOR_ROLE: Record<Role, Portal> = {
   super_admin: 'admin',
 }
 
-const HOME: Record<Role, string> = {
-  staff: '/staff/new-order',
-  owner: '/owner/dashboard',
-  super_admin: '/admin/businesses',
-}
-
 /** Where someone lands after signing in. */
-export function homePathFor(role: Role): string {
-  return HOME[role]
+export function homePathFor(user: { role: Role; staffRole?: StaffRole | null }): string {
+  if (user.role === 'super_admin') return '/admin/businesses'
+  if (user.role === 'owner') return '/owner/dashboard'
+  const staffRole = permissionRole(user)
+  if (staffRole === 'manager' || staffRole === 'viewer') return '/owner/dashboard'
+  if (staffRole === 'inventory') return '/owner/items'
+  return '/staff/new-order'
 }
 
 export const PORTAL_NAV: Record<Portal, readonly NavItem[]> = {
@@ -50,4 +50,23 @@ export const PORTAL_NAV: Record<Portal, readonly NavItem[]> = {
     { to: '/admin/businesses', label: 'Businesses', icon: Store },
     { to: '/admin/codes', label: 'Codes', icon: KeyRound },
   ],
+}
+
+/** What each of the owner's screens needs (managers, inventory staff and viewers use them too). */
+const OWNER_NAV_NEEDS: Record<string, Action> = {
+  '/owner/dashboard': 'view_sales',
+  '/owner/orders': 'view_sales',
+  '/owner/items': 'work',
+  '/owner/reports': 'view_sales',
+  '/owner/more': 'work',
+}
+
+/** The navigation this person sees: only the screens their role allows. */
+export function portalNavFor(
+  portal: Portal,
+  user: { role: Role; staffRole?: StaffRole | null } | null,
+): readonly NavItem[] {
+  if (portal !== 'owner' || !user) return PORTAL_NAV[portal]
+  const role = permissionRole(user)
+  return PORTAL_NAV.owner.filter((item) => roleCan(role, OWNER_NAV_NEEDS[item.to] ?? 'work'))
 }

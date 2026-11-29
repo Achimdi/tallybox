@@ -5,7 +5,7 @@ import { homePathFor } from '../paths'
 
 export function PermissionDeniedPage() {
   const { session } = useSession()
-  const home = session.status === 'signed_in' ? homePathFor(session.user.role) : '/'
+  const home = session.status === 'signed_in' ? homePathFor(session.user) : '/'
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center">
       <PermissionDenied

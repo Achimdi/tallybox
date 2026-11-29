@@ -12,6 +12,8 @@ import { PasswordField } from '@/components/PasswordField'
 import { SectionHeader } from '@/components/SectionHeader'
 import { useToast } from '@/components/toast-context'
 import { PASSWORD_MAX, PASSWORD_MIN } from '@/domain/rules'
+import { staffRoleLabel } from '@/domain/permissions'
+import { usesManageArea } from '@/features/auth/permissions'
 import { useSessionUser } from '@/features/auth/session'
 import { toAppError, userMessage } from '@/lib/errors'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
@@ -86,11 +88,18 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-6">
-      {user.role === 'owner' ? <BackLink to="/owner/more" label="More" /> : null}
+      {usesManageArea(user) ? <BackLink to="/owner/more" label="More" /> : null}
       <h1 className="text-title-lg text-ink">Profile</h1>
 
       <ListGroup>
-        <ListItem title={user.displayName} subtitle={ROLE_LABEL[user.role]} />
+        <ListItem
+          title={user.displayName}
+          subtitle={
+            user.role === 'staff'
+              ? staffRoleLabel(user.staffRole ?? 'sales')
+              : ROLE_LABEL[user.role]
+          }
+        />
         {user.username ? <ListItem title={user.username} subtitle="Username" /> : null}
         {user.email ? <ListItem title={user.email} subtitle="Email" /> : null}
         {user.businessName ? (

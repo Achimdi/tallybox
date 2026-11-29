@@ -24,7 +24,7 @@ import { useOfflineState } from './offlineStore'
 export default function OfflineSalePage() {
   const { clientOrderId = '' } = useParams()
   const user = useSessionUser()
-  const base = portalBase(user.role)
+  const base = portalBase(user)
   const online = useOnlineStatus()
   const offline = useOfflineState(user.id)
 

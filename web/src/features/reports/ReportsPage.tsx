@@ -121,7 +121,16 @@ function SalesOverTime({ report, currency }: { report: SalesReport; currency: st
   )
 }
 
-function ReportBody({ report, currency }: { report: SalesReport; currency: string }) {
+function ReportBody({
+  report,
+  currency,
+  showStockValue,
+}: {
+  report: SalesReport
+  currency: string
+  /** Stock value needs cost prices, which only the owner sees. */
+  showStockValue: boolean
+}) {
   const money = (minor: number) => formatMoney(minor, currency)
   const sellers = report.items.filter((entry) => entry.sales > 0)
   const slow = [...report.items].reverse().slice(0, 8)
@@ -257,47 +266,51 @@ function ReportBody({ report, currency }: { report: SalesReport; currency: strin
         </Card>
       ) : null}
 
-      <Card title="Stock value now">
-        {report.stockValue ? (
-          <div className="flex flex-col gap-3">
-            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <dt className="text-label font-normal text-ink-muted">At cost price</dt>
-                <dd className="text-title break-words text-ink">
-                  <Money minor={report.stockValue.atCost} currency={currency} />
-                </dd>
-              </div>
-              <div>
-                <dt className="text-label font-normal text-ink-muted">At selling price</dt>
-                <dd className="text-title break-words text-ink">
-                  <Money minor={report.stockValue.atPrice} currency={currency} />
-                </dd>
-              </div>
-              {report.supplies.length > 0 ? (
+      {showStockValue ? (
+        <Card title="Stock value now">
+          {report.stockValue ? (
+            <div className="flex flex-col gap-3">
+              <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <dt className="text-label font-normal text-ink-muted">Shared supplies at cost</dt>
+                  <dt className="text-label font-normal text-ink-muted">At cost price</dt>
                   <dd className="text-title break-words text-ink">
-                    <Money minor={report.stockValue.suppliesAtCost} currency={currency} />
+                    <Money minor={report.stockValue.atCost} currency={currency} />
                   </dd>
                 </div>
+                <div>
+                  <dt className="text-label font-normal text-ink-muted">At selling price</dt>
+                  <dd className="text-title break-words text-ink">
+                    <Money minor={report.stockValue.atPrice} currency={currency} />
+                  </dd>
+                </div>
+                {report.supplies.length > 0 ? (
+                  <div>
+                    <dt className="text-label font-normal text-ink-muted">
+                      Shared supplies at cost
+                    </dt>
+                    <dd className="text-title break-words text-ink">
+                      <Money minor={report.stockValue.suppliesAtCost} currency={currency} />
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+              {report.stockValue.itemsWithoutCost > 0 ? (
+                <p className="text-label font-normal text-ink-muted">
+                  {report.stockValue.itemsWithoutCost}{' '}
+                  {report.stockValue.itemsWithoutCost === 1 ? 'item has' : 'items have'} no cost
+                  price and
+                  {report.stockValue.itemsWithoutCost === 1 ? ' is' : ' are'} not counted. Add cost
+                  prices on Items.
+                </p>
               ) : null}
-            </dl>
-            {report.stockValue.itemsWithoutCost > 0 ? (
-              <p className="text-label font-normal text-ink-muted">
-                {report.stockValue.itemsWithoutCost}{' '}
-                {report.stockValue.itemsWithoutCost === 1 ? 'item has' : 'items have'} no cost price
-                and
-                {report.stockValue.itemsWithoutCost === 1 ? ' is' : ' are'} not counted. Add cost
-                prices on Items.
-              </p>
-            ) : null}
-          </div>
-        ) : (
-          <p className="text-body text-ink-muted">
-            Add cost prices to your items to see what your stock is worth.
-          </p>
-        )}
-      </Card>
+            </div>
+          ) : (
+            <p className="text-body text-ink-muted">
+              Add cost prices to your items to see what your stock is worth.
+            </p>
+          )}
+        </Card>
+      ) : null}
     </div>
   )
 }
@@ -414,7 +427,11 @@ export default function ReportsPage() {
             <BranchComparison range={range} branches={choice.branches} currency={currency} />
           </Card>
         ) : null}
-        <ReportBody report={report.data} currency={currency} />
+        <ReportBody
+          report={report.data}
+          currency={currency}
+          showStockValue={user.role === 'owner'}
+        />
       </>
     )
   }

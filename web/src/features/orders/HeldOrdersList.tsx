@@ -30,7 +30,7 @@ export function HeldOrdersList({ onResume }: { onResume?: () => void } = {}) {
   const user = useSessionUser()
   const currency = user.currencyCode ?? 'NGN'
   const timezone = user.timezone ?? 'UTC'
-  const base = portalBase(user.role)
+  const base = portalBase(user)
   const navigate = useNavigate()
   const toast = useToast()
   const online = useOnlineStatus()
@@ -100,8 +100,8 @@ export function HeldOrdersList({ onResume }: { onResume?: () => void } = {}) {
                     {[
                       `Held ${formatTime(new Date(hold.updatedAt), timezone)}`,
                       itemCount(hold.lines),
-                      branches.multi ? branchNameOf(branches, hold.branchId) : null,
-                      user.role === 'owner' ? hold.staffName : null,
+                      branchNameOf(branches, hold.branchId),
+                      hold.staffId === user.id ? null : hold.staffName,
                     ]
                       .filter(Boolean)
                       .join(' · ')}

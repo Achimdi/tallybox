@@ -52,14 +52,7 @@ export function staffRoleLabel(role: StaffRole): string {
  * audit:        read the branch's audit log
  */
 export type Action =
-  | 'work'
-  | 'sell'
-  | 'view_sales'
-  | 'view_stock'
-  | 'stock'
-  | 'void'
-  | 'manage_staff'
-  | 'audit'
+  'work' | 'sell' | 'view_sales' | 'view_stock' | 'stock' | 'void' | 'manage_staff' | 'audit'
 
 const TABLE: Record<Action, readonly StaffRole[]> = {
   work: ['manager', 'sales', 'inventory', 'viewer'],

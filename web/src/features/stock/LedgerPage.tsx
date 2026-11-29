@@ -4,6 +4,7 @@ import { Button } from '@/components/Button'
 import { SelectField } from '@/components/SelectField'
 import { TextField } from '@/components/TextField'
 import { MOVEMENT_TYPES, type MovementType } from '@/domain/stock'
+import { useCan } from '@/features/auth/permissions'
 import { useSessionUser } from '@/features/auth/session'
 import { BranchPicker } from '@/features/branches/BranchPicker'
 import { branchNameOf, useBranchChoice } from '@/features/branches/selection'
@@ -17,11 +18,13 @@ import { MovementList } from './MovementList'
 /** Every stock change in the business, permanent and filterable. */
 export default function LedgerPage() {
   const user = useSessionUser()
+  const canSeeStaff = useCan()('manage_staff')
   const today = dateKey(new Date(), user.timezone ?? 'UTC')
   const choice = useBranchChoice()
   const items = useItems()
   const supplies = useSupplies()
-  const staff = useStaffList()
+  // Who took what: the owner and managers know their staff; others just see names.
+  const staff = useStaffList({ enabled: canSeeStaff })
   // "item:<id>" or "supply:<id>": one filter for both kinds of stock.
   const [target, setTarget] = useState('')
   const [type, setType] = useState<MovementType | ''>('')

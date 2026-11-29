@@ -25,7 +25,7 @@ function itemWord(sale: PendingSale): string {
  */
 export function PendingSalesList() {
   const user = useSessionUser()
-  const base = portalBase(user.role)
+  const base = portalBase(user)
   const timezone = user.timezone ?? 'UTC'
   const currency = user.currencyCode ?? 'NGN'
   const online = useOnlineStatus()
@@ -128,7 +128,7 @@ export function PendingSalesNotice() {
   const { pending } = useOfflineState(user.id)
   if (pending.length === 0) return null
   const failed = pending.filter((sale) => sale.status === 'failed').length
-  const base = portalBase(user.role)
+  const base = portalBase(user)
   const count = `${pending.length} ${pending.length === 1 ? 'sale' : 'sales'}`
   const text =
     failed > 0

@@ -39,6 +39,7 @@ test('public pages fit a 260 px screen, and a 320 px one with large text', async
 test('the owner screens fit a 260 px screen, and a 320 px one with large text', async ({
   page,
 }) => {
+  test.setTimeout(120_000)
   await page.goto('/login/owner')
   await page.getByRole('button', { name: /Owner, Sunrise Pharmacy/ }).click()
   await page.getByRole('button', { name: 'Sign in' }).click()

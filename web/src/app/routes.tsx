@@ -1,6 +1,6 @@
 import { lazy } from 'react'
 import { Navigate, type RouteObject } from 'react-router'
-import { PublicOnly, RequireRole } from './guards'
+import { Allow, PublicOnly, RequireManageArea, RequireRole, RequireSalesArea } from './guards'
 import { PortalLayout } from './layouts/PortalLayout'
 import { PublicLayout } from './layouts/PublicLayout'
 import { RootLayout } from './layouts/RootLayout'
@@ -109,10 +109,10 @@ export const routes: RouteObject[] = [
         ],
       },
 
-      // Staff portal: takes orders only.
+      // Staff portal: sales staff take orders.
       {
         path: 'staff',
-        element: <RequireRole allow={['staff']} />,
+        element: <RequireSalesArea />,
         children: [
           {
             element: <PortalLayout portal="staff" />,
@@ -130,45 +130,256 @@ export const routes: RouteObject[] = [
         ],
       },
 
-      // Owner portal: full control of one business.
+      // Owner portal: full control of one business. Managers, inventory staff and
+      // viewers use it too, each screen only as their role allows.
       {
         path: 'owner',
-        element: <RequireRole allow={['owner']} />,
+        element: <RequireManageArea />,
         children: [
           {
             element: <PortalLayout portal="owner" />,
             children: [
               { index: true, element: <Navigate to="dashboard" replace /> },
-              { path: 'dashboard', Component: OwnerHomePage },
-              { path: 'new-order', Component: NewOrderPage },
-              { path: 'orders', Component: OwnerOrdersPage },
-              { path: 'orders/:orderId', Component: OrderDetailPage },
-              { path: 'orders/:orderId/done', Component: OrderSuccessPage },
-              { path: 'orders/offline/:clientOrderId', Component: OfflineSalePage },
-              { path: 'items', Component: OwnerItemsPage },
-              { path: 'items/new', Component: ItemFormPage },
-              { path: 'items/:itemId', Component: ItemDetailPage },
-              { path: 'items/:itemId/edit', Component: ItemFormPage },
-              { path: 'items/:itemId/adjust', Component: AdjustStockPage },
-              { path: 'supplies', Component: SuppliesPage },
-              { path: 'supplies/new', Component: SupplyFormPage },
-              { path: 'supplies/:supplyId', Component: SupplyDetailPage },
-              { path: 'supplies/:supplyId/edit', Component: SupplyFormPage },
-              { path: 'supplies/:supplyId/adjust', Component: AdjustStockPage },
-              { path: 'restock', Component: RestockPage },
-              { path: 'ledger', Component: LedgerPage },
-              { path: 'staff', Component: StaffListPage },
-              { path: 'staff/new', Component: CreateStaffPage },
-              { path: 'staff/:staffId', Component: StaffDetailPage },
-              { path: 'settings', Component: BusinessSettingsPage },
-              { path: 'branches', Component: BranchesPage },
-              { path: 'branches/new', Component: BranchFormPage },
-              { path: 'branches/:branchId', Component: BranchDetailPage },
-              { path: 'branches/:branchId/edit', Component: BranchFormPage },
-              { path: 'reports', Component: ReportsPage },
-              { path: 'more', Component: MorePage },
-              { path: 'help', Component: HelpPage },
-              { path: 'profile', Component: ProfilePage },
+              {
+                path: 'dashboard',
+                element: (
+                  <Allow action="view_sales">
+                    <OwnerHomePage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'new-order',
+                element: (
+                  <Allow action="sell">
+                    <NewOrderPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'orders',
+                element: (
+                  <Allow action="view_sales">
+                    <OwnerOrdersPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'orders/:orderId',
+                element: (
+                  <Allow action="view_sales">
+                    <OrderDetailPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'orders/:orderId/done',
+                element: (
+                  <Allow action="sell">
+                    <OrderSuccessPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'orders/offline/:clientOrderId',
+                element: (
+                  <Allow action="sell">
+                    <OfflineSalePage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'items',
+                element: (
+                  <Allow action="work">
+                    <OwnerItemsPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'items/new',
+                element: (
+                  <Allow action="owner">
+                    <ItemFormPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'items/:itemId',
+                element: (
+                  <Allow action="work">
+                    <ItemDetailPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'items/:itemId/edit',
+                element: (
+                  <Allow action="owner">
+                    <ItemFormPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'items/:itemId/adjust',
+                element: (
+                  <Allow action="stock">
+                    <AdjustStockPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'supplies',
+                element: (
+                  <Allow action="work">
+                    <SuppliesPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'supplies/new',
+                element: (
+                  <Allow action="owner">
+                    <SupplyFormPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'supplies/:supplyId',
+                element: (
+                  <Allow action="work">
+                    <SupplyDetailPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'supplies/:supplyId/edit',
+                element: (
+                  <Allow action="owner">
+                    <SupplyFormPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'supplies/:supplyId/adjust',
+                element: (
+                  <Allow action="stock">
+                    <AdjustStockPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'restock',
+                element: (
+                  <Allow action="stock">
+                    <RestockPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'ledger',
+                element: (
+                  <Allow action="view_stock">
+                    <LedgerPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'staff',
+                element: (
+                  <Allow action="manage_staff">
+                    <StaffListPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'staff/new',
+                element: (
+                  <Allow action="owner">
+                    <CreateStaffPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'staff/:staffId',
+                element: (
+                  <Allow action="manage_staff">
+                    <StaffDetailPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'settings',
+                element: (
+                  <Allow action="owner">
+                    <BusinessSettingsPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'branches',
+                element: (
+                  <Allow action="owner">
+                    <BranchesPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'branches/new',
+                element: (
+                  <Allow action="owner">
+                    <BranchFormPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'branches/:branchId',
+                element: (
+                  <Allow action="owner">
+                    <BranchDetailPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'branches/:branchId/edit',
+                element: (
+                  <Allow action="owner">
+                    <BranchFormPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'reports',
+                element: (
+                  <Allow action="view_sales">
+                    <ReportsPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'more',
+                element: (
+                  <Allow action="work">
+                    <MorePage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'help',
+                element: (
+                  <Allow action="work">
+                    <HelpPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'profile',
+                element: (
+                  <Allow action="work">
+                    <ProfilePage />
+                  </Allow>
+                ),
+              },
             ],
           },
         ],

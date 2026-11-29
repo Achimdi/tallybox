@@ -18,6 +18,7 @@ import {
   paymentMethodLabel,
   type PaymentMethod,
 } from '@/domain/orders'
+import { useCan } from '@/features/auth/permissions'
 import { useSessionUser } from '@/features/auth/session'
 import { BranchPicker } from '@/features/branches/BranchPicker'
 import { branchNameOf, useBranchChoice } from '@/features/branches/selection'
@@ -32,10 +33,12 @@ import { HeldOrdersList, itemCount } from './HeldOrdersList'
 type Tab = 'orders' | 'held'
 function OrdersTab() {
   const user = useSessionUser()
+  const canSeeStaff = useCan()('manage_staff')
   const currency = user.currencyCode ?? 'NGN'
   const timezone = user.timezone ?? 'UTC'
   const today = dateKey(new Date(), timezone)
-  const staff = useStaffList()
+  // Who took what: the owner and managers know their staff; others just see names.
+  const staff = useStaffList({ enabled: canSeeStaff })
 
   const [preset, setPreset] = useState<Preset>('today')
   const [customFrom, setCustomFrom] = useState(addDays(today, -6))

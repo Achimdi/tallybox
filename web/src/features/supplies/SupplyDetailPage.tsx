@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/Skeleton'
 import { ErrorState } from '@/components/states'
 import { StatusChip } from '@/components/StatusChip'
 import { useToast } from '@/components/toast-context'
+import { useCan } from '@/features/auth/permissions'
 import { useSessionUser } from '@/features/auth/session'
 import { useMovements } from '@/features/stock/api'
 import { MovementList } from '@/features/stock/MovementList'
@@ -41,10 +42,11 @@ export default function SupplyDetailPage() {
   const online = useOnlineStatus()
   const choice = useBranchChoice()
   const supplies = useSupplies(choice.stockBranchId, { enabled: !choice.loading })
-  const costs = useSupplyCosts()
+  const can = useCan()
+  const costs = useSupplyCosts({ enabled: can('owner') })
   const history = useMovements(
     { supplyId, ...(choice.stockBranchId ? { branchId: choice.stockBranchId } : {}) },
-    { enabled: !choice.loading },
+    { enabled: !choice.loading && can('view_stock') },
   )
   const setArchived = useSetSupplyArchived()
   const [confirming, setConfirming] = useState(false)
@@ -120,25 +122,29 @@ export default function SupplyDetailPage() {
           <Detail label="Low-stock level">
             <span className="tabular-nums">{supply.lowStockLevel}</span>
           </Detail>
-          <Detail label="Cost price">
-            {cost !== undefined ? (
-              <Money minor={cost} currency={currency} />
-            ) : (
-              <span className="text-ink-muted">Not set</span>
-            )}
-          </Detail>
+          {can('owner') ? (
+            <Detail label="Cost price">
+              {cost !== undefined ? (
+                <Money minor={cost} currency={currency} />
+              ) : (
+                <span className="text-ink-muted">Not set</span>
+              )}
+            </Detail>
+          ) : null}
         </dl>
       </section>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <ButtonLink
-          to={`/owner/supplies/${supply.id}/edit`}
-          variant="secondary"
-          leadingIcon={<Pencil aria-hidden="true" className="size-5" />}
-        >
-          Edit
-        </ButtonLink>
-        {supply.active ? (
+        {can('owner') ? (
+          <ButtonLink
+            to={`/owner/supplies/${supply.id}/edit`}
+            variant="secondary"
+            leadingIcon={<Pencil aria-hidden="true" className="size-5" />}
+          >
+            Edit
+          </ButtonLink>
+        ) : null}
+        {can('stock') && supply.active ? (
           <ButtonLink
             to={`/owner/restock?supply=${supply.id}`}
             variant="secondary"
@@ -148,28 +154,32 @@ export default function SupplyDetailPage() {
           </ButtonLink>
         ) : null}
         {/* Archived stock can still be counted, for example down to zero. */}
-        <ButtonLink
-          to={`/owner/supplies/${supply.id}/adjust`}
-          variant="secondary"
-          leadingIcon={<Scale aria-hidden="true" className="size-5" />}
-        >
-          Adjust
-        </ButtonLink>
-        <Button
-          variant="secondary"
-          onClick={() => (supply.active ? setConfirming(true) : toggle())}
-          disabled={!online}
-          loading={setArchived.isPending && !confirming}
-          leadingIcon={
-            supply.active ? (
-              <Archive aria-hidden="true" className="size-5" />
-            ) : (
-              <RotateCcw aria-hidden="true" className="size-5" />
-            )
-          }
-        >
-          {supply.active ? 'Archive' : 'Restore'}
-        </Button>
+        {can('stock') ? (
+          <ButtonLink
+            to={`/owner/supplies/${supply.id}/adjust`}
+            variant="secondary"
+            leadingIcon={<Scale aria-hidden="true" className="size-5" />}
+          >
+            Adjust
+          </ButtonLink>
+        ) : null}
+        {can('owner') ? (
+          <Button
+            variant="secondary"
+            onClick={() => (supply.active ? setConfirming(true) : toggle())}
+            disabled={!online}
+            loading={setArchived.isPending && !confirming}
+            leadingIcon={
+              supply.active ? (
+                <Archive aria-hidden="true" className="size-5" />
+              ) : (
+                <RotateCcw aria-hidden="true" className="size-5" />
+              )
+            }
+          >
+            {supply.active ? 'Archive' : 'Restore'}
+          </Button>
+        ) : null}
       </div>
 
       <section className="flex flex-col gap-3">
@@ -193,10 +203,12 @@ export default function SupplyDetailPage() {
         )}
       </section>
 
-      <section className="flex flex-col gap-3">
-        <SectionHeader title="Stock history" />
-        <MovementList movements={history} showItem={false} emptyTitle="No stock changes yet" />
-      </section>
+      {can('view_stock') ? (
+        <section className="flex flex-col gap-3">
+          <SectionHeader title="Stock history" />
+          <MovementList movements={history} showItem={false} emptyTitle="No stock changes yet" />
+        </section>
+      ) : null}
 
       <ConfirmDialog
         open={confirming}

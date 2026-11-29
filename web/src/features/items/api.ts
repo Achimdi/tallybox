@@ -30,9 +30,9 @@ export function useItems(
 }
 
 /** Owner only: cost prices by item id. */
-export function useItemCosts() {
+export function useItemCosts({ enabled = true }: StockQueryOptions = {}) {
   const api = useApi()
-  return useQuery({ queryKey: COSTS_KEY, queryFn: () => api.items.costs() })
+  return useQuery({ queryKey: COSTS_KEY, queryFn: () => api.items.costs(), enabled })
 }
 
 /** Everything that depends on items: lists, costs, the ledger and the dashboard. */
@@ -49,9 +49,10 @@ export function useRefreshStock() {
 }
 
 /** Owner only: every change to how an item counts stock. */
-export function useStockModeChanges(itemId: string) {
+export function useStockModeChanges(itemId: string, { enabled = true }: StockQueryOptions = {}) {
   const api = useApi()
   return useQuery({
+    enabled,
     queryKey: ['stock-mode', itemId],
     queryFn: () => api.items.stockModeChanges(itemId),
   })
