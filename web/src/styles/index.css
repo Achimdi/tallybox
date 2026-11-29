@@ -8,6 +8,12 @@
     text-size-adjust: 100%;
   }
 
+  /* Browsers keep a fieldset at least as wide as its content, so a row of
+     choices that scrolls sideways would widen the whole page on a phone. */
+  fieldset {
+    min-width: 0;
+  }
+
   body {
     min-height: 100dvh;
     background-color: var(--tb-surface);

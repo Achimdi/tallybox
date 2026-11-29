@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { cn } from '@/lib/cn'
 
 export interface Column {
@@ -46,6 +46,11 @@ const MIN_WIDTH = 160
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null)
   const [width, setWidth] = useState(640)
+  // Measured before the first paint, so the chart never shows wider than its space.
+  useLayoutEffect(() => {
+    const measured = ref.current?.getBoundingClientRect().width ?? 0
+    if (measured > 0) setWidth(Math.max(MIN_WIDTH, Math.round(measured)))
+  }, [])
   useEffect(() => {
     const element = ref.current
     if (!element || typeof ResizeObserver === 'undefined') return
