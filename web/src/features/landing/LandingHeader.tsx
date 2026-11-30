@@ -45,7 +45,7 @@ export function LandingHeader() {
             <a
               key={section.id}
               href={`#${section.id}`}
-              className="inline-flex min-h-12 items-center rounded-control px-3 text-label text-ink-muted transition-colors hover:text-ink"
+              className="inline-flex min-h-10 items-center rounded-control px-3 text-[0.9375rem] font-medium text-ink-muted transition-colors hover:text-ink"
             >
               {section.label}
             </a>
@@ -55,10 +55,13 @@ export function LandingHeader() {
         <div className="flex items-center gap-2">
           <DropdownMenu.Root>
             <DropdownMenu.Trigger
-              className={cn(buttonClasses({ variant: 'ghost' }), 'hidden gap-1 sm:inline-flex')}
+              className={cn(
+                buttonClasses({ variant: 'ghost' }),
+                'hidden gap-1 text-ink enabled:hover:bg-surface-sunken sm:inline-flex',
+              )}
             >
               Sign in
-              <ChevronDown aria-hidden="true" className="size-4" />
+              <ChevronDown aria-hidden="true" className="size-4 text-ink-muted" />
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content

@@ -3,6 +3,9 @@ import { Link } from 'react-router'
 import { Logo } from '@/components/brand/Logo'
 import { APP_VERSION } from '@/lib/version'
 
+/** Small footer links still get a finger-sized target on touch screens. */
+const FOOTER_LINK = 'inline-flex min-h-11 items-center hover:text-ink desk:min-h-8'
+
 /**
  * The frame of the public reading pages (privacy, support): the logo back to
  * the front page, a readable column, and the same small footer links.
@@ -36,17 +39,17 @@ export function DocumentPage({
         {children}
       </main>
       <footer className="border-t border-line">
-        <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-5 text-caption text-ink-muted sm:px-6">
+        <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center gap-x-4 px-4 py-3 text-caption text-ink-muted sm:px-6">
           <span className="tabular-nums">
             © {new Date().getFullYear()} Tallybox · v{APP_VERSION}
           </span>
-          <Link to="/" className="hover:text-ink">
+          <Link to="/" className={FOOTER_LINK}>
             Home
           </Link>
-          <Link to="/support" className="hover:text-ink">
+          <Link to="/support" className={FOOTER_LINK}>
             Support
           </Link>
-          <Link to="/privacy" className="hover:text-ink">
+          <Link to="/privacy" className={FOOTER_LINK}>
             Privacy
           </Link>
         </div>

@@ -42,6 +42,9 @@ import {
   SuppliesPreview,
 } from './ProductPreview'
 
+/** Small footer links still get a finger-sized target on touch screens. */
+const FOOTER_LINK = 'inline-flex min-h-11 items-center hover:text-ink desk:min-h-8'
+
 const FEATURES: readonly { icon: LucideIcon; title: string; text: string }[] = [
   {
     icon: Zap,
@@ -246,10 +249,11 @@ export default function LandingPage() {
                 </ul>
               </div>
 
-              <div className="relative mx-auto w-full max-w-md min-w-0 py-6">
+              {/* The notes sit across the phone's top and bottom edges, never over its screen. */}
+              <div className="relative mx-auto w-full max-w-md min-w-0 sm:py-12">
                 <PhonePreview />
-                <ConfirmedCard className="absolute top-2 -left-2 hidden animate-page-in sm:flex lg:-left-10" />
-                <LowStockCard className="absolute -right-2 -bottom-2 hidden animate-page-in sm:flex lg:-right-10" />
+                <ConfirmedCard className="absolute top-0 left-[calc(50%-10.5rem)] hidden animate-page-in sm:flex" />
+                <LowStockCard className="absolute right-[calc(50%-10.5rem)] bottom-0 hidden animate-page-in sm:flex" />
               </div>
             </div>
           </section>
@@ -277,7 +281,7 @@ export default function LandingPage() {
           {/* Features */}
           <section
             aria-labelledby="features"
-            className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6"
+            className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-14 sm:px-6 sm:py-20"
           >
             <SectionHeading
               id="features"
@@ -285,17 +289,22 @@ export default function LandingPage() {
               title="Everything the counter needs, nothing it doesn't"
               text="Built with shop owners for the way small businesses really sell: busy counters, cash and transfers, and staff who need to be quick."
             />
-            <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {/* Phones: one panel of rows. Wider screens: a grid of cards. */}
+            <ul className="mt-10 grid divide-y divide-line rounded-card border border-line bg-surface-raised sm:mt-12 sm:grid-cols-2 sm:gap-4 sm:divide-y-0 sm:border-0 sm:bg-transparent lg:grid-cols-4">
               {FEATURES.map((feature) => (
                 <li
                   key={feature.title}
-                  className="flex flex-col gap-3 rounded-card border border-line bg-surface-raised p-5 shadow-soft transition-shadow hover:shadow-raised"
+                  className="flex gap-4 p-4 sm:flex-col sm:gap-3 sm:rounded-card sm:border sm:border-line sm:bg-surface-raised sm:p-5 sm:shadow-soft"
                 >
-                  <span className="flex size-11 items-center justify-center rounded-control bg-primary-soft text-primary">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-primary-soft text-primary">
                     <feature.icon aria-hidden="true" className="size-5" />
                   </span>
-                  <h3 className="text-title text-ink">{feature.title}</h3>
-                  <p className="text-body text-ink-muted">{feature.text}</p>
+                  <div className="flex min-w-0 flex-col gap-1 sm:gap-2">
+                    <h3 className="text-body-lg font-semibold text-ink sm:text-title">
+                      {feature.title}
+                    </h3>
+                    <p className="text-body text-ink-muted">{feature.text}</p>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -303,7 +312,7 @@ export default function LandingPage() {
 
           {/* Spotlights */}
           <section aria-label="A closer look" className="bg-surface-raised">
-            <div className="mx-auto flex w-full max-w-6xl flex-col gap-20 px-4 py-20 sm:px-6">
+            <div className="mx-auto flex w-full max-w-6xl flex-col gap-14 px-4 py-14 sm:gap-20 sm:px-6 sm:py-20">
               <Spotlight
                 eyebrow="Reports"
                 title="See how the day went, in one look"
@@ -333,7 +342,7 @@ export default function LandingPage() {
           {/* How it works */}
           <section
             aria-labelledby="how-it-works"
-            className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6"
+            className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-14 sm:px-6 sm:py-20"
           >
             <SectionHeading
               id="how-it-works"
@@ -341,7 +350,7 @@ export default function LandingPage() {
               title="Up and running the same day"
               text="No hardware to buy and nothing to install."
             />
-            <ol className="mt-12 grid gap-4 md:grid-cols-3">
+            <ol className="mt-10 grid gap-4 sm:mt-12 md:grid-cols-3">
               {STEPS.map((step, index) => (
                 <li
                   key={step.title}
@@ -362,7 +371,7 @@ export default function LandingPage() {
 
           {/* Trust */}
           <section aria-labelledby="trust-title" className="bg-grey-900 text-white">
-            <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-16 sm:px-6 md:grid-cols-[1fr_1.4fr] md:items-center">
+            <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-14 sm:px-6 sm:py-20 md:grid-cols-[1fr_1.4fr] md:items-center md:gap-12">
               <div className="flex flex-col gap-3">
                 <Lock aria-hidden="true" className="size-8 text-teal-300" />
                 <h2
@@ -393,7 +402,7 @@ export default function LandingPage() {
                 ].map(([title, text]) => (
                   <li
                     key={title}
-                    className="flex flex-col gap-1 rounded-card border border-white/10 bg-white/5 p-5"
+                    className="flex flex-col gap-1 rounded-card border border-white/10 bg-white/[0.04] p-5"
                   >
                     <span className="text-body font-semibold">{title}</span>
                     <span className="text-label font-normal text-grey-300">{text}</span>
@@ -406,10 +415,10 @@ export default function LandingPage() {
           {/* FAQ */}
           <section
             aria-labelledby="faq"
-            className="mx-auto w-full max-w-3xl scroll-mt-20 px-4 py-20 sm:px-6"
+            className="mx-auto w-full max-w-3xl scroll-mt-20 px-4 py-14 sm:px-6 sm:py-20"
           >
             <SectionHeading id="faq" eyebrow="Questions" title="Good to know" />
-            <div className="mt-10 flex flex-col gap-3">
+            <div className="mt-8 flex flex-col gap-3 sm:mt-10">
               {FAQ.map((entry) => (
                 <details
                   key={entry.question}
@@ -447,7 +456,7 @@ export default function LandingPage() {
                   {import.meta.env.DEV ? (
                     <Link
                       to="/dev/gallery"
-                      className="text-label font-semibold text-primary underline"
+                      className="inline-flex min-h-11 items-center text-label font-semibold text-primary underline desk:min-h-8"
                     >
                       Design gallery
                     </Link>
@@ -458,7 +467,7 @@ export default function LandingPage() {
           ) : null}
 
           {/* Call to action */}
-          <section aria-labelledby="cta-title" className="px-4 pb-20 sm:px-6">
+          <section aria-labelledby="cta-title" className="px-4 pb-14 sm:px-6 sm:pb-20">
             <div className="relative mx-auto flex w-full max-w-6xl flex-col items-center gap-6 overflow-hidden rounded-[1.5rem] bg-primary px-6 py-14 text-center text-on-primary">
               <div
                 aria-hidden="true"
@@ -476,14 +485,14 @@ export default function LandingPage() {
               <div className="relative flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
                 <Link
                   to="/register"
-                  className="inline-flex min-h-14 items-center justify-center gap-2 rounded-control bg-white px-6 text-body-lg font-semibold text-teal-700 transition-colors hover:bg-teal-50"
+                  className="inline-flex min-h-(--tb-control-lg) items-center justify-center gap-2 rounded-control bg-white px-6 text-body-lg font-semibold text-teal-700 transition-colors hover:bg-teal-50"
                 >
                   Get started
                   <ArrowRight aria-hidden="true" className="size-5" />
                 </Link>
                 <ContactLink
                   reason="code"
-                  className="inline-flex min-h-14 items-center justify-center gap-2 rounded-control border border-white/40 px-6 text-body-lg font-semibold text-white transition-colors hover:bg-white/10"
+                  className="inline-flex min-h-(--tb-control-lg) items-center justify-center gap-2 rounded-control border border-white/40 px-6 text-body-lg font-semibold text-white transition-colors hover:bg-white/10"
                 >
                   <Mail aria-hidden="true" className="size-5" />
                   Ask for a code
@@ -494,8 +503,8 @@ export default function LandingPage() {
         </main>
 
         <footer className="border-t border-line bg-surface-raised pb-safe">
-          <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
-            <div className="flex flex-col gap-3">
+          <div className="mx-auto grid w-full max-w-6xl grid-cols-2 gap-x-6 gap-y-8 px-4 py-10 sm:px-6 sm:py-12 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
+            <div className="col-span-2 flex flex-col gap-3 md:col-span-1">
               <Logo size="sm" />
               <p className="max-w-xs text-label font-normal text-ink-muted">
                 Stock and sales for your business.
@@ -519,7 +528,7 @@ export default function LandingPage() {
                 Staff sign in
               </Link>
             </FooterColumn>
-            <div className="flex flex-col gap-2">
+            <div className="col-span-2 flex flex-col gap-2 md:col-span-1">
               <p className="text-label font-semibold text-ink">Contact</p>
               <div className="-ml-3 flex items-center gap-1">
                 <ContactLink
@@ -543,14 +552,14 @@ export default function LandingPage() {
             </div>
           </div>
           <div className="border-t border-line">
-            <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-5 text-caption text-ink-muted sm:px-6">
+            <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-4 px-4 py-3 text-caption text-ink-muted sm:px-6">
               <span className="tabular-nums">
                 © {new Date().getFullYear()} Tallybox · v{APP_VERSION}
               </span>
-              <Link to="/support" className="hover:text-ink">
+              <Link to="/support" className={FOOTER_LINK}>
                 Support
               </Link>
-              <Link to="/privacy" className="hover:text-ink">
+              <Link to="/privacy" className={FOOTER_LINK}>
                 Privacy
               </Link>
             </div>
@@ -606,7 +615,7 @@ function FooterColumn({ title, children }: { title: string; children: ReactNode 
   return (
     <div className="flex flex-col gap-2">
       <p className="text-label font-semibold text-ink">{title}</p>
-      <div className="flex flex-col gap-2 text-label font-normal text-ink-muted [&>*]:inline-flex [&>*]:min-h-8 [&>*]:items-center">
+      <div className="flex flex-col text-label font-normal text-ink-muted [&>*]:inline-flex [&>*]:min-h-11 [&>*]:items-center desk:[&>*]:min-h-8">
         {children}
       </div>
     </div>
