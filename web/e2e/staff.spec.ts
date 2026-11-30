@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { openProfile } from './shell'
 
 /** The staff portal in the production build, on demo data. */
 
@@ -70,7 +71,7 @@ test('staff items list shows stock, and the profile page works', async ({ page }
   await expect(page.getByText('Malaria test kit')).toBeVisible()
   await expect(page.getByText(/cost/i)).toHaveCount(0)
 
-  await page.getByRole('link', { name: 'Profile' }).first().click()
+  await openProfile(page)
   await expect(page.getByRole('main').getByText('Ada Eze')).toBeVisible()
   await expect(page.getByText('Business code: sunrise-demo')).toBeVisible()
 })

@@ -9,6 +9,12 @@ export interface NavItem {
   icon: LucideIcon
 }
 
+/** Navigation entries under one heading (no heading for the first group). */
+export interface NavGroup {
+  label: string | null
+  items: readonly NavItem[]
+}
+
 interface NavProps {
   items: readonly NavItem[]
 }
@@ -67,12 +73,12 @@ interface SideRailProps extends NavProps {
   footer?: ReactNode
 }
 
-/** Tablet and laptop navigation: a rail down the left side. Hidden on phones. */
+/** Tablet navigation: a rail down the left side. Phones use the bottom bar, desktops the sidebar. */
 export function SideRail({ items, header, footer }: SideRailProps) {
   return (
     <nav
       aria-label="Main"
-      className="no-print fixed inset-y-0 left-0 z-30 hidden w-24 flex-col items-stretch gap-2 border-r border-line bg-surface-raised py-4 md:flex"
+      className="no-print fixed inset-y-0 left-0 z-30 hidden w-20 flex-col items-stretch gap-2 border-r border-line bg-surface-raised py-4 md:flex lg:hidden"
     >
       {header ? <div className="flex justify-center pb-2">{header}</div> : null}
       <div className="flex flex-1 flex-col gap-1 overflow-y-auto">

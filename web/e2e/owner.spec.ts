@@ -26,7 +26,7 @@ test('owner adds an item, restocks it and adjusts its stock', async ({ page }) =
   ).toBeVisible()
   await expect(page.getByText('10 in stock')).toBeVisible()
 
-  await page.getByRole('link', { name: 'Restock' }).click()
+  await page.getByRole('main').getByRole('link', { name: 'Restock' }).click()
   await page.getByLabel(/^Quantity received/).fill('20')
   await page.getByLabel(/^Supplier/).fill('MedSupply Ltd')
   await page.getByRole('button', { name: 'Save delivery' }).click()

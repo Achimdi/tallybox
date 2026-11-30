@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { signOutFromShell } from './shell'
 
 /**
  * Sign-in, registration and the developer portal in the real production build,
@@ -15,7 +16,7 @@ async function signInOwnerPortal(page: Page, email: string) {
 }
 
 async function signOut(page: Page) {
-  await page.getByRole('button', { name: 'Sign out' }).click()
+  await signOutFromShell(page)
   await expect(page).toHaveURL('/')
 }
 
