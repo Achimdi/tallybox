@@ -100,7 +100,8 @@ test('reports show figures and export a CSV and a PDF summary', async ({ page })
   await expect(page.getByRole('list', { name: 'Best sellers' })).toBeVisible()
 
   const csv = await download(page, 'Export CSV')
-  expect(csv.name).toMatch(/^tallybox-orders-\d{4}-\d{2}-\d{2}-to-\d{4}-\d{2}-\d{2}\.csv$/)
+  // On the 1st of a month, "This month" is one day and the file is named by that day.
+  expect(csv.name).toMatch(/^tallybox-orders-\d{4}-\d{2}-\d{2}(-to-\d{4}-\d{2}-\d{2})?\.csv$/)
   const content = csv.bytes.toString('utf8')
   // The file starts with a byte-order mark so Excel reads it as UTF-8.
   expect(content.charCodeAt(0)).toBe(0xfeff)
