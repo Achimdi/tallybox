@@ -1,10 +1,11 @@
 import { Pencil, Trash2 } from 'lucide-react'
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import type { Item } from '@/api/types'
-import { BackLink } from '@/components/BackLink'
 import { Button } from '@/components/Button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { ListGroup } from '@/components/ListItem'
+import { DataTable } from '@/components/DataTable'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
 import { SkeletonList } from '@/components/Skeleton'
 import { EmptyState, ErrorState } from '@/components/states'
 import { TextField } from '@/components/TextField'
@@ -115,69 +116,82 @@ export default function CategoriesPage() {
     body = <SkeletonList rows={4} label="Loading categories" />
   } else if (items.isError) {
     body = (
-      <div className="rounded-card border border-line bg-surface-raised">
+      <Panel>
         <ErrorState error={items.error} onRetry={() => void items.refetch()} />
-      </div>
+      </Panel>
     )
   } else if (categories.length === 0) {
     body = (
-      <div className="rounded-card border border-line bg-surface-raised">
+      <Panel>
         <EmptyState
           title="No categories yet"
           description="Give an item a category when you add or edit it."
         />
-      </div>
+      </Panel>
     )
   } else {
+    const actions = (category: Category, size: 'sm' | 'md') => (
+      <div className="flex flex-wrap justify-end gap-1">
+        <Button
+          variant="ghost"
+          size={size}
+          disabled={!online}
+          onClick={() => open('rename', category)}
+          aria-label={`Rename ${category.name}`}
+          leadingIcon={<Pencil aria-hidden="true" className="icon" />}
+        >
+          Rename
+        </Button>
+        <Button
+          variant="ghost"
+          size={size}
+          disabled={!online}
+          onClick={() => open('remove', category)}
+          aria-label={`Remove ${category.name}`}
+          leadingIcon={<Trash2 aria-hidden="true" className="icon" />}
+        >
+          Remove
+        </Button>
+      </div>
+    )
     body = (
-      <ListGroup>
-        {categories.map((category) => (
-          <div
-            key={category.name}
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3"
-          >
+      <DataTable
+        caption="Categories"
+        rows={categories}
+        rowKey={(category) => category.name}
+        columns={[
+          { key: 'name', header: 'Category', className: 'font-medium', cell: (c) => c.name },
+          { key: 'on_sale', header: 'On sale', align: 'right', cell: (c) => c.onSale },
+          { key: 'archived', header: 'Archived', align: 'right', cell: (c) => c.archived },
+          {
+            key: 'actions',
+            header: <span className="sr-only">Actions</span>,
+            align: 'right',
+            cell: (c) => actions(c, 'sm'),
+          },
+        ]}
+        mobileRow={(category) => (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
             <div className="flex min-w-0 flex-1 basis-40 flex-col">
               <span className="text-body font-medium break-words text-ink">{category.name}</span>
               <span className="text-label text-ink-muted">{countLabel(category)}</span>
             </div>
-            <div className="flex flex-wrap gap-1">
-              <Button
-                variant="ghost"
-                disabled={!online}
-                onClick={() => open('rename', category)}
-                aria-label={`Rename ${category.name}`}
-                leadingIcon={<Pencil aria-hidden="true" className="icon" />}
-              >
-                Rename
-              </Button>
-              <Button
-                variant="ghost"
-                disabled={!online}
-                onClick={() => open('remove', category)}
-                aria-label={`Remove ${category.name}`}
-                leadingIcon={<Trash2 aria-hidden="true" className="icon" />}
-              >
-                Remove
-              </Button>
-            </div>
+            {actions(category, 'md')}
           </div>
-        ))}
-      </ListGroup>
+        )}
+      />
     )
   }
 
   const total = asking ? asking.category.onSale + asking.category.archived : 0
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
-      <BackLink to="/owner/items" label="Items" />
-      <div className="flex flex-col gap-2">
-        <h1 className="text-title-lg text-ink">Categories</h1>
-        <p className="text-body text-ink-muted">
-          Rename a category to fix it, or to merge it into another. Remove one you no longer use:
-          its items stay, with no category.
-        </p>
-      </div>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+      <PageHeader
+        back={{ to: '/owner/items', label: 'Items' }}
+        title="Categories"
+        subtitle="Rename a category to fix it, or to merge it into another. Remove one you no longer use: its items stay, with no category."
+      />
       {body}
 
       <ConfirmDialog

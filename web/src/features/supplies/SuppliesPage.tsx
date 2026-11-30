@@ -1,13 +1,16 @@
 import { Boxes, Plus, Truck } from 'lucide-react'
 import { useState } from 'react'
 import type { Supply } from '@/api/types'
-import { BackLink } from '@/components/BackLink'
 import { ButtonLink } from '@/components/Button'
-import { FilterChips } from '@/components/FilterChips'
-import { ListGroup, ListItem } from '@/components/ListItem'
+import { DataTable } from '@/components/DataTable'
+import { ListItem } from '@/components/ListItem'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
+import { SegmentedControl } from '@/components/SegmentedControl'
 import { SkeletonList } from '@/components/Skeleton'
 import { EmptyState, ErrorState } from '@/components/states'
 import { StatusChip } from '@/components/StatusChip'
+import { Toolbar } from '@/components/Toolbar'
 import { joinNames } from '@/domain/supplies'
 import { Can } from '@/features/auth/permissions'
 import { stockStatus } from '@/lib/stock'
@@ -70,13 +73,13 @@ export default function SuppliesPage() {
     body = <SkeletonList rows={3} label="Loading supplies" />
   } else if (supplies.isError) {
     body = (
-      <div className="rounded-card border border-line bg-surface-raised">
+      <Panel>
         <ErrorState error={supplies.error} onRetry={() => void supplies.refetch()} />
-      </div>
+      </Panel>
     )
   } else if (all.length === 0) {
     body = (
-      <div className="rounded-card border border-line bg-surface-raised">
+      <Panel>
         <EmptyState
           title="No supplies yet"
           description="Add a supply when several items share packaging or materials, for example 300 ml bottles used by every drink. Then choose it on each item."
@@ -86,76 +89,88 @@ export default function SuppliesPage() {
             </Can>
           }
         />
-      </div>
+      </Panel>
     )
   } else if (shown.length === 0) {
     body = (
-      <div className="rounded-card border border-line bg-surface-raised">
+      <Panel>
         <EmptyState title={view === 'low' ? 'Nothing is running low' : 'No archived supplies'} />
-      </div>
+      </Panel>
     )
   } else {
+    const usedBy = (supply: Supply) =>
+      supply.usedBy.length === 0
+        ? 'Not used by any item yet'
+        : `Used by ${joinNames(supply.usedBy.map((use) => use.name))}`
+    const stockOf = (supply: Supply) =>
+      supply.active ? (
+        <SupplyStock supply={supply} />
+      ) : (
+        <StatusChip status="voided" label="Archived" />
+      )
     body = (
-      <ListGroup>
-        {shown.map((supply) => (
+      <DataTable
+        caption="Supplies"
+        rows={shown}
+        rowKey={(supply) => supply.id}
+        rowHref={(supply) => `/owner/supplies/${supply.id}`}
+        columns={[
+          { key: 'name', header: 'Name', cell: (supply) => supply.name },
+          {
+            key: 'used',
+            header: 'Used by',
+            cell: (supply) => <span className="text-ink-muted">{usedBy(supply)}</span>,
+          },
+          { key: 'stock', header: 'Stock', align: 'right', cell: stockOf },
+        ]}
+        mobileRow={(supply) => (
           <ListItem
-            key={supply.id}
             wrap
             to={`/owner/supplies/${supply.id}`}
             leading={<Boxes aria-hidden="true" className="icon" />}
             title={supply.name}
-            subtitle={
-              supply.usedBy.length === 0
-                ? 'Not used by any item yet'
-                : `Used by ${joinNames(supply.usedBy.map((use) => use.name))}`
-            }
-            trailing={
-              supply.active ? (
-                <SupplyStock supply={supply} />
-              ) : (
-                <StatusChip status="voided" label="Archived" />
-              )
-            }
+            subtitle={usedBy(supply)}
+            trailing={stockOf(supply)}
           />
-        ))}
-      </ListGroup>
+        )}
+      />
     )
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <BackLink to="/owner/items" label="Items" />
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-title-lg text-ink">Supplies</h1>
-          <p className="text-body text-ink-muted">
-            Stock shared by several items, like bottles and caps.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Can action="stock">
-            <ButtonLink
-              to="/owner/restock"
-              variant="secondary"
-              leadingIcon={<Truck aria-hidden="true" className="icon" />}
-            >
-              Restock
-            </ButtonLink>
-          </Can>
-          <Can action="owner">
-            <ButtonLink
-              to="/owner/supplies/new"
-              leadingIcon={<Plus aria-hidden="true" className="icon" />}
-            >
-              Add supply
-            </ButtonLink>
-          </Can>
-        </div>
-      </header>
-      <BranchPicker mode="stock" hint="Stock shown is this branch's." />
-      {all.length > 0 ? (
-        <FilterChips label="Show" options={views} value={view} onChange={setView} />
-      ) : null}
+      <PageHeader
+        back={{ to: '/owner/items', label: 'Items' }}
+        title="Supplies"
+        subtitle="Stock shared by several items, like bottles and caps."
+        actions={
+          <>
+            <Can action="stock">
+              <ButtonLink
+                to="/owner/restock"
+                variant="secondary"
+                leadingIcon={<Truck aria-hidden="true" className="icon" />}
+              >
+                Restock
+              </ButtonLink>
+            </Can>
+            <Can action="owner">
+              <ButtonLink
+                to="/owner/supplies/new"
+                leadingIcon={<Plus aria-hidden="true" className="icon" />}
+              >
+                Add supply
+              </ButtonLink>
+            </Can>
+          </>
+        }
+      />
+      <Toolbar>
+        {all.length > 0 ? (
+          <SegmentedControl label="Show" options={views} value={view} onChange={setView} />
+        ) : null}
+        <BranchPicker mode="stock" label="Stock at" className="w-full sm:w-56" />
+      </Toolbar>
       {body}
     </div>
   )

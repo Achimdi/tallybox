@@ -5,8 +5,10 @@ import { useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import type { Item } from '@/api/types'
 import { ErrorBanner } from '@/components/Banner'
-import { BackLink } from '@/components/BackLink'
+import { ActionBar } from '@/components/ActionBar'
 import { Button } from '@/components/Button'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
 import { Skeleton } from '@/components/Skeleton'
 import { ErrorState } from '@/components/states'
 import { TextField } from '@/components/TextField'
@@ -165,94 +167,108 @@ function ItemForm({ item, costPrice }: ItemFormProps) {
   return (
     <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
       <ErrorBanner error={error} />
-      <TextField
-        label="Name"
-        required
-        autoComplete="off"
-        error={errors.name?.message}
-        {...register('name')}
-      />
-      <TextField
-        label="Category"
-        autoComplete="off"
-        list={listId}
-        optional
-        hint="Pick one you already use, or type a new one."
-        error={errors.category?.message}
-        {...register('category')}
-      />
-      <datalist id={listId}>
-        {categoriesOf(items.data ?? []).map((name) => (
-          <option key={name} value={name} />
-        ))}
-      </datalist>
-      <TextField
-        label="Unit name"
-        autoComplete="off"
-        placeholder="pack, bottle, piece…"
-        optional
-        hint="A word for one of this item, like pack or bottle. Not a number."
-        error={errors.unit?.message}
-        {...register('unit')}
-      />
-      <TextField
-        label={`Selling price (${currency})`}
-        required
-        inputMode="decimal"
-        autoComplete="off"
-        error={errors.price?.message}
-        {...register('price')}
-      />
-      <TextField
-        label={`Cost price (${currency})`}
-        inputMode="decimal"
-        autoComplete="off"
-        optional
-        hint="Only you see it. Used for stock value and profit."
-        error={errors.costPrice?.message}
-        {...register('costPrice')}
-      />
-      <StockModeFields
-        draft={mode}
-        onChange={setMode}
-        supplies={(supplies.data ?? []).filter((supply) => supply.active)}
-        showErrors={modeErrors}
-        editing={editing}
-        changed={modeChanged}
-      />
-      {editing || !mode.tracksOwnStock ? null : (
-        <BranchPicker mode="work" label="Branch for the opening count" />
-      )}
-      {editing || !mode.tracksOwnStock ? null : (
-        <TextField
-          label="Opening quantity"
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="0"
-          hint="How many you have right now, for example 100. This is your stock: each sale takes from it. Later, add deliveries with Restock."
-          error={errors.openingQuantity?.message}
-          {...register('openingQuantity')}
-        />
-      )}
-      <TextField
-        label="Low-stock level"
-        inputMode="numeric"
-        autoComplete="off"
-        placeholder={defaultLow !== undefined ? String(defaultLow) : ''}
-        hint={`Flag the item when this many or fewer are left.${defaultLow !== undefined && !editing ? ` Leave blank for your default (${defaultLow}).` : ''}`}
-        error={errors.lowStockLevel?.message}
-        {...register('lowStockLevel')}
-      />
-      <Button
-        type="submit"
-        size="lg"
-        fullWidth
-        loading={isSubmitting}
-        loadingLabel="Saving…"
-        disabled={!online}
-      >
-        {editing ? 'Save changes' : 'Add item'}
-      </Button>
+      <Panel title="Item" padding="lg">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <TextField
+            label="Name"
+            required
+            autoComplete="off"
+            className="sm:col-span-2"
+            error={errors.name?.message}
+            {...register('name')}
+          />
+          <TextField
+            label="Category"
+            autoComplete="off"
+            list={listId}
+            optional
+            hint="Pick one you already use, or type a new one."
+            error={errors.category?.message}
+            {...register('category')}
+          />
+          <datalist id={listId}>
+            {categoriesOf(items.data ?? []).map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+          <TextField
+            label="Unit name"
+            autoComplete="off"
+            placeholder="pack, bottle, piece…"
+            optional
+            hint="A word for one of this item, like pack or bottle. Not a number."
+            error={errors.unit?.message}
+            {...register('unit')}
+          />
+        </div>
+      </Panel>
+      <Panel title="Prices" padding="lg">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <TextField
+            label={`Selling price (${currency})`}
+            required
+            inputMode="decimal"
+            autoComplete="off"
+            error={errors.price?.message}
+            {...register('price')}
+          />
+          <TextField
+            label={`Cost price (${currency})`}
+            inputMode="decimal"
+            autoComplete="off"
+            optional
+            hint="Only you see it. Used for stock value and profit."
+            error={errors.costPrice?.message}
+            {...register('costPrice')}
+          />
+        </div>
+      </Panel>
+      <Panel title="Stock" padding="lg">
+        <div className="flex flex-col gap-4">
+          <StockModeFields
+            draft={mode}
+            onChange={setMode}
+            supplies={(supplies.data ?? []).filter((supply) => supply.active)}
+            showErrors={modeErrors}
+            editing={editing}
+            changed={modeChanged}
+          />
+          {editing || !mode.tracksOwnStock ? null : (
+            <BranchPicker mode="work" label="Branch for the opening count" />
+          )}
+          {editing || !mode.tracksOwnStock ? null : (
+            <TextField
+              label="Opening quantity"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="0"
+              hint="How many you have right now, for example 100. This is your stock: each sale takes from it. Later, add deliveries with Restock."
+              error={errors.openingQuantity?.message}
+              {...register('openingQuantity')}
+            />
+          )}
+          <TextField
+            label="Low-stock level"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder={defaultLow !== undefined ? String(defaultLow) : ''}
+            hint={`Flag the item when this many or fewer are left.${defaultLow !== undefined && !editing ? ` Leave blank for your default (${defaultLow}).` : ''}`}
+            error={errors.lowStockLevel?.message}
+            {...register('lowStockLevel')}
+          />
+        </div>
+      </Panel>
+      <ActionBar>
+        <Button
+          type="submit"
+          size="lg"
+          loading={isSubmitting}
+          loadingLabel="Saving…"
+          disabled={!online}
+        >
+          {editing ? 'Save changes' : 'Add item'}
+        </Button>
+      </ActionBar>
     </form>
   )
 }
@@ -284,12 +300,15 @@ export default function ItemFormPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-5">
-      <BackLink
-        to={editing ? `/owner/items/${itemId}` : '/owner/items'}
-        label={editing ? 'Item' : 'Items'}
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+      <PageHeader
+        back={
+          editing
+            ? { to: `/owner/items/${itemId}`, label: 'Item' }
+            : { to: '/owner/items', label: 'Items' }
+        }
+        title={editing ? 'Edit item' : 'Add item'}
       />
-      <h1 className="text-title-lg text-ink">{editing ? 'Edit item' : 'Add item'}</h1>
       {body}
     </div>
   )

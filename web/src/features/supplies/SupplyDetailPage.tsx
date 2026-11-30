@@ -7,6 +7,7 @@ import { Button, ButtonLink } from '@/components/Button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ListGroup, ListItem } from '@/components/ListItem'
 import { Money } from '@/components/Money'
+import { PageHeader } from '@/components/PageHeader'
 import { SectionHeader } from '@/components/SectionHeader'
 import { Skeleton } from '@/components/Skeleton'
 import { ErrorState } from '@/components/states'
@@ -16,6 +17,7 @@ import { useCan } from '@/features/auth/permissions'
 import { useSessionUser } from '@/features/auth/session'
 import { useMovements } from '@/features/stock/api'
 import { MovementList } from '@/features/stock/MovementList'
+import { cn } from '@/lib/cn'
 import { AppError, toAppError, userMessage } from '@/lib/errors'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
 import { useDeleteSupply, useSetSupplyArchived, useSupplies, useSupplyCosts } from './api'
@@ -88,21 +90,70 @@ export default function SupplyDetailPage() {
     )
   }
 
+  const actions = (
+    <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+      {can('owner') ? (
+        <ButtonLink
+          to={`/owner/supplies/${supply.id}/edit`}
+          variant="secondary"
+          leadingIcon={<Pencil aria-hidden="true" className="icon" />}
+        >
+          Edit
+        </ButtonLink>
+      ) : null}
+      {can('stock') && supply.active ? (
+        <ButtonLink
+          to={`/owner/restock?supply=${supply.id}`}
+          variant="secondary"
+          leadingIcon={<Truck aria-hidden="true" className="icon" />}
+        >
+          Restock
+        </ButtonLink>
+      ) : null}
+      {/* Archived stock can still be counted, for example down to zero. */}
+      {can('stock') ? (
+        <ButtonLink
+          to={`/owner/supplies/${supply.id}/adjust`}
+          variant="secondary"
+          leadingIcon={<Scale aria-hidden="true" className="icon" />}
+        >
+          Adjust
+        </ButtonLink>
+      ) : null}
+      {can('owner') ? (
+        <Button
+          variant="secondary"
+          onClick={() => (supply.active ? setConfirming(true) : toggle())}
+          disabled={!online}
+          loading={setArchived.isPending && !confirming}
+          leadingIcon={
+            supply.active ? (
+              <Archive aria-hidden="true" className="icon" />
+            ) : (
+              <RotateCcw aria-hidden="true" className="icon" />
+            )
+          }
+        >
+          {supply.active ? 'Archive' : 'Restore'}
+        </Button>
+      ) : null}
+    </div>
+  )
+
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-      <BackLink to="/owner/supplies" label="Supplies" />
-      <header className="flex flex-col gap-2">
-        <h1 className="text-title-lg break-words text-ink">{supply.name}</h1>
-        <div>
-          {supply.active ? (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+      <PageHeader
+        back={{ to: '/owner/supplies', label: 'Supplies' }}
+        title={supply.name}
+        meta={
+          supply.active ? (
             <SupplyStock supply={supply} />
           ) : (
             <StatusChip status="voided" label="Archived" />
-          )}
-        </div>
-      </header>
-      <BranchPicker mode="stock" hint="Stock and history shown are this branch's." />
-      <StockByBranch supplyId={supply.id} />
+          )
+        }
+        actions={actions}
+      />
 
       {!supply.active ? (
         <Banner
@@ -112,98 +163,68 @@ export default function SupplyDetailPage() {
         />
       ) : null}
 
-      <section
-        aria-label="Details"
-        className="rounded-card border border-line bg-surface-raised p-5 shadow-soft"
+      <div
+        className={cn(
+          'grid grid-cols-1 items-start gap-5',
+          can('view_stock') && 'lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]',
+        )}
       >
-        <dl className="grid grid-cols-2 gap-4">
-          <Detail label="In stock">
-            <span className="tabular-nums">{supply.quantity}</span>
-            {supply.unit ? <span className="text-ink-muted"> {supply.unit}s</span> : null}
-          </Detail>
-          <Detail label="Low-stock level">
-            <span className="tabular-nums">{supply.lowStockLevel}</span>
-          </Detail>
-          {can('owner') ? (
-            <Detail label="Cost price">
-              {cost !== undefined ? (
-                <Money minor={cost} currency={currency} />
-              ) : (
-                <span className="text-ink-muted">Not set</span>
-              )}
-            </Detail>
-          ) : null}
-        </dl>
-      </section>
+        <div className="flex min-w-0 flex-col gap-5">
+          <BranchPicker mode="stock" hint="Stock and history shown are this branch's." />
+          <section
+            aria-label="Details"
+            className="rounded-card border border-line bg-surface-raised p-4 desk:p-5"
+          >
+            <dl className="grid grid-cols-2 gap-4">
+              <Detail label="In stock">
+                <span className="tabular-nums">{supply.quantity}</span>
+                {supply.unit ? <span className="text-ink-muted"> {supply.unit}s</span> : null}
+              </Detail>
+              <Detail label="Low-stock level">
+                <span className="tabular-nums">{supply.lowStockLevel}</span>
+              </Detail>
+              {can('owner') ? (
+                <Detail label="Cost price">
+                  {cost !== undefined ? (
+                    <Money minor={cost} currency={currency} />
+                  ) : (
+                    <span className="text-ink-muted">Not set</span>
+                  )}
+                </Detail>
+              ) : null}
+            </dl>
+          </section>
+          <StockByBranch supplyId={supply.id} />
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {can('owner') ? (
-          <ButtonLink
-            to={`/owner/supplies/${supply.id}/edit`}
-            variant="secondary"
-            leadingIcon={<Pencil aria-hidden="true" className="icon" />}
-          >
-            Edit
-          </ButtonLink>
-        ) : null}
-        {can('stock') && supply.active ? (
-          <ButtonLink
-            to={`/owner/restock?supply=${supply.id}`}
-            variant="secondary"
-            leadingIcon={<Truck aria-hidden="true" className="icon" />}
-          >
-            Restock
-          </ButtonLink>
-        ) : null}
-        {/* Archived stock can still be counted, for example down to zero. */}
-        {can('stock') ? (
-          <ButtonLink
-            to={`/owner/supplies/${supply.id}/adjust`}
-            variant="secondary"
-            leadingIcon={<Scale aria-hidden="true" className="icon" />}
-          >
-            Adjust
-          </ButtonLink>
-        ) : null}
-        {can('owner') ? (
-          <Button
-            variant="secondary"
-            onClick={() => (supply.active ? setConfirming(true) : toggle())}
-            disabled={!online}
-            loading={setArchived.isPending && !confirming}
-            leadingIcon={
-              supply.active ? (
-                <Archive aria-hidden="true" className="icon" />
-              ) : (
-                <RotateCcw aria-hidden="true" className="icon" />
-              )
-            }
-          >
-            {supply.active ? 'Archive' : 'Restore'}
-          </Button>
+          <section className="flex flex-col gap-3">
+            <SectionHeader title="Used by" />
+            {supply.usedBy.length === 0 ? (
+              <p className="text-body text-ink-muted">
+                No item uses it yet. Edit an item and turn on &ldquo;Use shared supplies&rdquo; to
+                choose it.
+              </p>
+            ) : (
+              <ListGroup>
+                {supply.usedBy.map((use) => (
+                  <ListItem
+                    key={use.itemId}
+                    to={`/owner/items/${use.itemId}`}
+                    title={use.name}
+                    subtitle={`Uses ${use.unitsPerSale} per sale`}
+                  />
+                ))}
+              </ListGroup>
+            )}
+          </section>
+        </div>
+
+        {can('view_stock') ? (
+          <section className="flex min-w-0 flex-col gap-3">
+            <SectionHeader title="Stock history" />
+            <MovementList movements={history} showItem={false} emptyTitle="No stock changes yet" />
+          </section>
         ) : null}
       </div>
-
-      <section className="flex flex-col gap-3">
-        <SectionHeader title="Used by" />
-        {supply.usedBy.length === 0 ? (
-          <p className="text-body text-ink-muted">
-            No item uses it yet. Edit an item and turn on &ldquo;Use shared supplies&rdquo; to
-            choose it.
-          </p>
-        ) : (
-          <ListGroup>
-            {supply.usedBy.map((use) => (
-              <ListItem
-                key={use.itemId}
-                to={`/owner/items/${use.itemId}`}
-                title={use.name}
-                subtitle={`Uses ${use.unitsPerSale} per sale`}
-              />
-            ))}
-          </ListGroup>
-        )}
-      </section>
 
       {can('owner') && !supply.active ? (
         <DeleteForGood
@@ -213,13 +234,6 @@ export default function SupplyDetailPage() {
           remove={() => deleteSupply.mutateAsync(supply.id)}
           busy={deleteSupply.isPending}
         />
-      ) : null}
-
-      {can('view_stock') ? (
-        <section className="flex flex-col gap-3">
-          <SectionHeader title="Stock history" />
-          <MovementList movements={history} showItem={false} emptyTitle="No stock changes yet" />
-        </section>
       ) : null}
 
       <ConfirmDialog

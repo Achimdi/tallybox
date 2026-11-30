@@ -1,7 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/Button'
 import { FilterChips } from '@/components/FilterChips'
-import { ListGroup, ListItem } from '@/components/ListItem'
+import { DataTable } from '@/components/DataTable'
+import { ListItem } from '@/components/ListItem'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
+import { Toolbar, ToolbarGrow } from '@/components/Toolbar'
 import { Money } from '@/components/Money'
 import { SearchBar } from '@/components/SearchBar'
 import { SkeletonList } from '@/components/Skeleton'
@@ -34,14 +38,18 @@ export default function StaffItemsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-title-lg text-ink">Items</h1>
-      <BranchPicker mode="stock" hint="Stock shown is this branch's." />
-      <SearchBar
-        value={search}
-        onChange={setSearch}
-        label="Search items"
-        placeholder="Search items"
-      />
+      <PageHeader title="Items" />
+      <Toolbar>
+        <ToolbarGrow>
+          <SearchBar
+            value={search}
+            onChange={setSearch}
+            label="Search items"
+            placeholder="Search items"
+          />
+        </ToolbarGrow>
+        <BranchPicker mode="stock" label="Stock at" className="w-full sm:w-56" />
+      </Toolbar>
       {categories.length > 1 ? (
         <FilterChips
           label="Category"
@@ -54,15 +62,15 @@ export default function StaffItemsPage() {
       {items.isPending ? (
         <SkeletonList rows={6} label="Loading items" />
       ) : items.isError ? (
-        <div className="rounded-card border border-line bg-surface-raised">
+        <Panel>
           <ErrorState error={items.error} onRetry={() => void items.refetch()} />
-        </div>
+        </Panel>
       ) : forSale.length === 0 ? (
-        <div className="rounded-card border border-line bg-surface-raised">
+        <Panel>
           <EmptyState title="No items yet" description="Ask the owner to add items." />
-        </div>
+        </Panel>
       ) : shown.length === 0 ? (
-        <div className="rounded-card border border-line bg-surface-raised">
+        <Panel>
           <EmptyState
             title="No items match"
             action={
@@ -77,12 +85,42 @@ export default function StaffItemsPage() {
               </Button>
             }
           />
-        </div>
+        </Panel>
       ) : (
-        <ListGroup>
-          {shown.map((item) => (
+        <DataTable
+          caption="Items"
+          rows={shown}
+          rowKey={(item) => item.id}
+          columns={[
+            { key: 'name', header: 'Name', cell: (item) => item.name },
+            {
+              key: 'category',
+              header: 'Category',
+              from: 'lg',
+              cell: (item) => <span className="text-ink-muted">{item.category ?? '—'}</span>,
+            },
+            {
+              key: 'price',
+              header: 'Price',
+              align: 'right',
+              cell: (item) => (
+                <>
+                  <Money minor={item.price} currency={currency} />
+                  {item.unit ? (
+                    <span className="text-label text-ink-muted"> per {item.unit}</span>
+                  ) : null}
+                </>
+              ),
+            },
+            {
+              key: 'stock',
+              header: 'Stock',
+              align: 'right',
+              cell: (item) => <StockLabel item={item} />,
+            },
+          ]}
+          mobileRow={(item) => (
             <ListItem
-              key={item.id}
               wrap
               title={item.name}
               subtitle={
@@ -94,8 +132,8 @@ export default function StaffItemsPage() {
               }
               trailing={<StockLabel item={item} />}
             />
-          ))}
-        </ListGroup>
+          )}
+        />
       )}
     </div>
   )

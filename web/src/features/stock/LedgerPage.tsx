@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { BackLink } from '@/components/BackLink'
 import { Button } from '@/components/Button'
+import { PageHeader } from '@/components/PageHeader'
 import { SelectField } from '@/components/SelectField'
 import { TextField } from '@/components/TextField'
 import { MOVEMENT_TYPES, type MovementType } from '@/domain/stock'
@@ -51,19 +51,16 @@ export default function LedgerPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <BackLink to="/owner/more" label="More" />
-      <header className="flex flex-col gap-1">
-        <h1 className="text-title-lg text-ink">Stock ledger</h1>
-        <p className="text-body text-ink-muted">
-          Every change to stock, with who made it. Entries can never be edited or deleted.
-        </p>
-      </header>
-      <BranchPicker mode="view" />
-
+      <PageHeader
+        back={{ to: '/owner/more', label: 'More' }}
+        title="Stock ledger"
+        subtitle="Every change to stock, with who made it. Entries can never be edited or deleted."
+      />
       <section
         aria-label="Filters"
-        className="grid grid-cols-1 gap-3 rounded-card border border-line bg-surface-raised p-4 sm:grid-cols-2 lg:grid-cols-5"
+        className="grid grid-cols-1 items-end gap-3 rounded-card border border-line bg-surface-raised p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 desk:gap-2.5"
       >
+        <BranchPicker mode="view" className="w-full" />
         <SelectField
           label="Item or supply"
           value={target}
@@ -112,7 +109,7 @@ export default function LedgerPage() {
           onChange={(event) => setTo(event.target.value)}
         />
         {filtered ? (
-          <div className="sm:col-span-2 lg:col-span-5">
+          <div className="sm:col-span-2 lg:col-span-3 xl:col-span-6">
             <Button
               variant="ghost"
               onClick={() => {
@@ -131,6 +128,7 @@ export default function LedgerPage() {
 
       <MovementList
         movements={movements}
+        table
         showItem
         emptyTitle="No stock changes match"
         {...(choice.multi && !choice.viewBranch

@@ -2,10 +2,12 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { ErrorBanner } from '@/components/Banner'
-import { BackLink } from '@/components/BackLink'
+import { ActionBar } from '@/components/ActionBar'
 import { BottomSheet } from '@/components/BottomSheet'
 import { Button } from '@/components/Button'
 import { ListGroup, ListItem } from '@/components/ListItem'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
 import { SearchBar } from '@/components/SearchBar'
 import { Skeleton } from '@/components/Skeleton'
 import { EmptyState, ErrorState } from '@/components/states'
@@ -164,45 +166,53 @@ export default function RestockPage() {
     )
   } else {
     body = (
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-4">
         <ErrorBanner error={error} />
-        <BranchPicker mode="work" label="Arrived at" />
-        <TextField
-          label="Date received"
-          type="date"
-          required
-          max={today}
-          value={receivedOn}
-          onChange={(event) => setReceivedOn(event.target.value)}
-          error={showErrors ? dateError : undefined}
-        />
-        <TextField
-          label="Supplier"
-          autoComplete="off"
-          maxLength={STOCK_LIMITS.supplierMax}
-          value={supplier}
-          onChange={(event) => setSupplier(event.target.value)}
-        />
+        <Panel title="Delivery" padding="lg">
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+            <BranchPicker mode="work" label="Arrived at" className="w-full" />
+            <TextField
+              label="Date received"
+              type="date"
+              required
+              max={today}
+              value={receivedOn}
+              onChange={(event) => setReceivedOn(event.target.value)}
+              error={showErrors ? dateError : undefined}
+            />
+            <TextField
+              label="Supplier"
+              autoComplete="off"
+              maxLength={STOCK_LIMITS.supplierMax}
+              value={supplier}
+              onChange={(event) => setSupplier(event.target.value)}
+            />
+            <TextField
+              label="Note"
+              autoComplete="off"
+              maxLength={STOCK_LIMITS.noteMax}
+              optional
+              hint="For example the invoice number."
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+            />
+          </div>
+        </Panel>
 
-        <section aria-labelledby="lines-title" className="flex flex-col gap-3">
-          <h2 id="lines-title" className="text-title text-ink">
-            Items received
-          </h2>
+        <Panel title="Items received" padding="none">
           {lines.length === 0 ? (
-            <div className="rounded-card border border-dashed border-line-control">
-              <EmptyState title="Add the items that arrived" className="py-6" />
-            </div>
+            <EmptyState title="Add the items that arrived" className="py-6" />
           ) : (
-            <ul className="flex flex-col gap-3">
+            <ul className="divide-y divide-line">
               {lines.map((line) => {
                 const item = byKey.get(line.key)
                 return (
                   <li
                     key={line.key}
-                    className="flex flex-col gap-3 rounded-card border border-line bg-surface-raised p-4 shadow-soft"
+                    className="flex flex-col gap-3 p-4 md:grid md:grid-cols-[minmax(0,1fr)_9rem_10rem_auto] md:items-start md:gap-3"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 flex-col">
+                    <div className="flex items-start justify-between gap-3 md:contents">
+                      <div className="flex min-w-0 flex-col md:self-center">
                         <span className="text-body font-medium break-words text-ink">
                           {item?.name ?? 'Unknown item'}
                         </span>
@@ -215,6 +225,7 @@ export default function RestockPage() {
                       <Button
                         variant="ghost"
                         aria-label={`Remove ${item?.name ?? 'item'}`}
+                        className="md:order-last md:self-end"
                         onClick={() =>
                           setLines((current) => current.filter((entry) => entry.key !== line.key))
                         }
@@ -223,7 +234,7 @@ export default function RestockPage() {
                         Remove
                       </Button>
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-2 items-end gap-3 md:contents">
                       <TextField
                         label="Quantity received"
                         inputMode="numeric"
@@ -247,50 +258,43 @@ export default function RestockPage() {
               })}
             </ul>
           )}
-          <Button
-            variant="secondary"
-            onClick={() => setPickerOpen(true)}
-            leadingIcon={<Plus aria-hidden="true" className="icon" />}
-          >
-            Add item
-          </Button>
-          {showErrors && lines.length === 0 ? (
-            <p className="text-label font-medium text-error-strong">Add at least one item.</p>
-          ) : null}
-        </section>
+          <div className="flex flex-col gap-2 border-t border-line p-4">
+            <Button
+              variant="secondary"
+              className="sm:self-start"
+              onClick={() => setPickerOpen(true)}
+              leadingIcon={<Plus aria-hidden="true" className="icon" />}
+            >
+              Add item
+            </Button>
+            {showErrors && lines.length === 0 ? (
+              <p className="text-label font-medium text-error-strong">Add at least one item.</p>
+            ) : null}
+          </div>
+        </Panel>
 
-        <TextField
-          label="Note"
-          autoComplete="off"
-          maxLength={STOCK_LIMITS.noteMax}
-          optional
-          hint="For example the invoice number."
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-        />
-        <Button
-          size="lg"
-          fullWidth
-          onClick={() => void save()}
-          loading={restock.isPending}
-          loadingLabel="Saving…"
-          disabled={!online}
-        >
-          Save delivery
-        </Button>
+        <ActionBar>
+          <Button
+            size="lg"
+            onClick={() => void save()}
+            loading={restock.isPending}
+            loadingLabel="Saving…"
+            disabled={!online}
+          >
+            Save delivery
+          </Button>
+        </ActionBar>
       </div>
     )
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-5">
-      <BackLink to="/owner/items" label="Items" />
-      <header className="flex flex-col gap-1">
-        <h1 className="text-title-lg text-ink">Restock</h1>
-        <p className="text-body text-ink-muted">
-          Record a delivery of items or supplies. Each one&apos;s stock goes up by what arrived.
-        </p>
-      </header>
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
+      <PageHeader
+        back={{ to: '/owner/items', label: 'Items' }}
+        title="Restock"
+        subtitle="Record a delivery of items or supplies. Each one's stock goes up by what arrived."
+      />
       {body}
 
       <BottomSheet open={pickerOpen} onOpenChange={setPickerOpen} title="Add to the delivery">

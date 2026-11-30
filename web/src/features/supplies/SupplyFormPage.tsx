@@ -5,8 +5,10 @@ import { useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import type { Supply } from '@/api/types'
 import { ErrorBanner } from '@/components/Banner'
-import { BackLink } from '@/components/BackLink'
+import { ActionBar } from '@/components/ActionBar'
 import { Button } from '@/components/Button'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
 import { Skeleton } from '@/components/Skeleton'
 import { ErrorState } from '@/components/states'
 import { TextField } from '@/components/TextField'
@@ -114,62 +116,70 @@ function SupplyForm({ supply, costPrice }: { supply: Supply | null; costPrice: n
   return (
     <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
       <ErrorBanner error={error} />
-      <TextField
-        label="Name"
-        required
-        autoComplete="off"
-        placeholder="300 ml bottle"
-        error={errors.name?.message}
-        {...register('name')}
-      />
-      <TextField
-        label="Unit name"
-        autoComplete="off"
-        placeholder="bottle, cap, pack…"
-        optional
-        hint="A word for one of it, like bottle or cap. Not a number."
-        error={errors.unit?.message}
-        {...register('unit')}
-      />
-      <TextField
-        label={`Cost price (${currency})`}
-        inputMode="decimal"
-        autoComplete="off"
-        optional
-        hint="Only you see it. Used for stock value."
-        error={errors.costPrice?.message}
-        {...register('costPrice')}
-      />
-      {editing ? null : <BranchPicker mode="work" label="Branch for the opening count" />}
-      {editing ? null : (
-        <TextField
-          label="Opening quantity"
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="0"
-          hint="How many you have right now, for example 1000. Items that share it use it up as they sell."
-          error={errors.openingQuantity?.message}
-          {...register('openingQuantity')}
-        />
-      )}
-      <TextField
-        label="Low-stock level"
-        inputMode="numeric"
-        autoComplete="off"
-        hint="Flag the supply when this many or fewer are left."
-        error={errors.lowStockLevel?.message}
-        {...register('lowStockLevel')}
-      />
-      <Button
-        type="submit"
-        size="lg"
-        fullWidth
-        loading={isSubmitting}
-        loadingLabel="Saving…"
-        disabled={!online}
-      >
-        {editing ? 'Save changes' : 'Add supply'}
-      </Button>
+      <Panel padding="lg">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <TextField
+            label="Name"
+            required
+            autoComplete="off"
+            className="sm:col-span-2"
+            placeholder="300 ml bottle"
+            error={errors.name?.message}
+            {...register('name')}
+          />
+          <TextField
+            label="Unit name"
+            autoComplete="off"
+            placeholder="bottle, cap, pack…"
+            optional
+            hint="A word for one of it, like bottle or cap. Not a number."
+            error={errors.unit?.message}
+            {...register('unit')}
+          />
+          <TextField
+            label={`Cost price (${currency})`}
+            inputMode="decimal"
+            autoComplete="off"
+            optional
+            hint="Only you see it. Used for stock value."
+            error={errors.costPrice?.message}
+            {...register('costPrice')}
+          />
+          {editing ? null : (
+            <BranchPicker mode="work" label="Branch for the opening count" className="w-full" />
+          )}
+          {editing ? null : (
+            <TextField
+              label="Opening quantity"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="0"
+              hint="How many you have right now, for example 1000. Items that share it use it up as they sell."
+              error={errors.openingQuantity?.message}
+              {...register('openingQuantity')}
+            />
+          )}
+          <TextField
+            label="Low-stock level"
+            inputMode="numeric"
+            autoComplete="off"
+            hint="Flag the supply when this many or fewer are left."
+            error={errors.lowStockLevel?.message}
+            {...register('lowStockLevel')}
+          />
+        </div>
+      </Panel>
+      <ActionBar>
+        <Button
+          type="submit"
+          size="lg"
+          loading={isSubmitting}
+          loadingLabel="Saving…"
+          disabled={!online}
+        >
+          {editing ? 'Save changes' : 'Add supply'}
+        </Button>
+      </ActionBar>
     </form>
   )
 }
@@ -207,12 +217,15 @@ export default function SupplyFormPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-5">
-      <BackLink
-        to={editing ? `/owner/supplies/${supplyId}` : '/owner/supplies'}
-        label={editing ? 'Supply' : 'Supplies'}
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+      <PageHeader
+        back={
+          editing
+            ? { to: `/owner/supplies/${supplyId}`, label: 'Supply' }
+            : { to: '/owner/supplies', label: 'Supplies' }
+        }
+        title={editing ? 'Edit supply' : 'Add supply'}
       />
-      <h1 className="text-title-lg text-ink">{editing ? 'Edit supply' : 'Add supply'}</h1>
       {body}
     </div>
   )

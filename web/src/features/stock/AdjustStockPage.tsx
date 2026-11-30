@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Banner, ErrorBanner } from '@/components/Banner'
-import { BackLink } from '@/components/BackLink'
+import { ActionBar } from '@/components/ActionBar'
 import { Button } from '@/components/Button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { FilterChips } from '@/components/FilterChips'
+import { PageHeader } from '@/components/PageHeader'
 import { Skeleton } from '@/components/Skeleton'
 import { ErrorState } from '@/components/states'
 import { TextField } from '@/components/TextField'
@@ -112,25 +113,27 @@ function AdjustForm({ item }: { item: AdjustTarget }) {
       ) : null}
       <ErrorBanner error={error} />
 
-      <div className="rounded-card border border-line bg-surface-raised p-4 shadow-soft">
-        <p className="text-label font-normal text-ink-muted">Tallybox says you have</p>
-        <p className="text-display text-ink tabular-nums">{expected}</p>
-      </div>
+      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+        <div className="rounded-card border border-line bg-surface-raised p-4">
+          <p className="text-label font-normal text-ink-muted">Tallybox says you have</p>
+          <p className="text-display text-ink tabular-nums">{expected}</p>
+        </div>
 
-      <TextField
-        label="What you counted"
-        inputMode="numeric"
-        autoComplete="off"
-        value={counted}
-        onChange={(event) => setCounted(event.target.value)}
-        error={
-          showErrors && countedNumber === null
-            ? 'Enter the number you counted, a whole number.'
-            : showErrors && difference === null
-              ? 'That is the same as now: nothing to adjust.'
-              : undefined
-        }
-      />
+        <TextField
+          label="What you counted"
+          inputMode="numeric"
+          autoComplete="off"
+          value={counted}
+          onChange={(event) => setCounted(event.target.value)}
+          error={
+            showErrors && countedNumber === null
+              ? 'Enter the number you counted, a whole number.'
+              : showErrors && difference === null
+                ? 'That is the same as now: nothing to adjust.'
+                : undefined
+          }
+        />
+      </div>
       <p aria-live="polite" className="min-h-6 text-body-lg font-semibold text-ink">
         {difference ? `Difference: ${difference}` : ''}
       </p>
@@ -158,9 +161,11 @@ function AdjustForm({ item }: { item: AdjustTarget }) {
         error={showErrors && noteMissing ? 'Add a few words about what happened.' : undefined}
       />
 
-      <Button size="lg" fullWidth onClick={askToSave} disabled={!online}>
-        Save adjustment
-      </Button>
+      <ActionBar>
+        <Button size="lg" onClick={askToSave} disabled={!online}>
+          Save adjustment
+        </Button>
+      </ActionBar>
 
       <ConfirmDialog
         open={confirming}
@@ -220,12 +225,12 @@ export default function AdjustStockPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-5">
-      <BackLink to={home} label={forSupply ? 'Supply' : 'Item'} />
-      <header className="flex flex-col gap-1">
-        <h1 className="text-title-lg text-ink">Adjust stock</h1>
-        {target ? <p className="text-body break-words text-ink-muted">{target.name}</p> : null}
-      </header>
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+      <PageHeader
+        back={{ to: home, label: forSupply ? 'Supply' : 'Item' }}
+        title="Adjust stock"
+        subtitle={target ? <span className="break-words">{target.name}</span> : undefined}
+      />
       <BranchPicker mode="work" label="Counted at" />
       {query.isPending ? (
         <Skeleton className="h-48 w-full rounded-card" />

@@ -2,13 +2,18 @@ import type { Item } from '@/api/types'
 import { Boxes, PackagePlus, Tags, Truck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button, ButtonLink } from '@/components/Button'
+import { DataTable } from '@/components/DataTable'
 import { FilterChips } from '@/components/FilterChips'
-import { ListGroup, ListItem } from '@/components/ListItem'
+import { ListItem } from '@/components/ListItem'
 import { Money } from '@/components/Money'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
 import { SearchBar } from '@/components/SearchBar'
+import { SegmentedControl } from '@/components/SegmentedControl'
 import { SkeletonList } from '@/components/Skeleton'
 import { EmptyState, ErrorState } from '@/components/states'
 import { StatusChip } from '@/components/StatusChip'
+import { Toolbar, ToolbarGrow } from '@/components/Toolbar'
 import { Can } from '@/features/auth/permissions'
 import { useSessionUser } from '@/features/auth/session'
 import { StockLabel } from './StockLabel'
@@ -19,7 +24,6 @@ import { useBranchChoice } from '@/features/branches/selection'
 type View = 'on_sale' | 'low' | 'archived'
 const ALL = '__all__'
 
-/** The owner's item list: search, category, low stock and archived. */
 /**
  * Low when its own stock, or what its shared supplies cover, is at or below
  * the item's low-stock level. Uncounted items never are.
@@ -30,6 +34,7 @@ function isLow(item: Item): boolean {
   )
 }
 
+/** The owner's item list: search, on sale / low / archived, categories, a branch's stock. */
 export default function OwnerItemsPage() {
   const user = useSessionUser()
   const currency = user.currencyCode ?? 'NGN'
@@ -73,77 +78,90 @@ export default function OwnerItemsPage() {
       (shownCategory === ALL || item.category === shownCategory) &&
       matchesSearch(item.name, search),
   )
+  const stockOf = (item: Item) =>
+    !item.active ? <StatusChip status="voided" label="Archived" /> : <StockLabel item={item} />
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-title-lg text-ink">Items</h1>
-        <div className="flex flex-wrap gap-2">
-          <ButtonLink
-            to="/owner/supplies"
-            variant="secondary"
-            leadingIcon={<Boxes aria-hidden="true" className="icon" />}
-          >
-            Supplies
-          </ButtonLink>
-          <Can action="stock">
+      <PageHeader
+        title="Items"
+        actions={
+          <>
             <ButtonLink
-              to="/owner/restock"
+              to="/owner/supplies"
               variant="secondary"
-              leadingIcon={<Truck aria-hidden="true" className="icon" />}
+              leadingIcon={<Boxes aria-hidden="true" className="icon" />}
             >
-              Restock
+              Supplies
             </ButtonLink>
-          </Can>
-          <Can action="owner">
-            <ButtonLink
-              to="/owner/items/new"
-              leadingIcon={<PackagePlus aria-hidden="true" className="icon" />}
-            >
-              Add item
-            </ButtonLink>
-          </Can>
-        </div>
-      </header>
-      <BranchPicker mode="stock" hint="Stock shown is this branch's." />
-
-      <SearchBar
-        value={search}
-        onChange={setSearch}
-        label="Search items"
-        placeholder="Search items"
+            <Can action="stock">
+              <ButtonLink
+                to="/owner/restock"
+                variant="secondary"
+                leadingIcon={<Truck aria-hidden="true" className="icon" />}
+              >
+                Restock
+              </ButtonLink>
+            </Can>
+            <Can action="owner">
+              <ButtonLink
+                to="/owner/items/new"
+                leadingIcon={<PackagePlus aria-hidden="true" className="icon" />}
+              >
+                Add item
+              </ButtonLink>
+            </Can>
+          </>
+        }
       />
-      <FilterChips label="Show" options={views} value={view} onChange={setView} />
-      {categories.length > 2 ? (
-        <FilterChips
-          label="Category"
-          options={categories}
-          value={shownCategory}
-          onChange={setCategory}
-        />
-      ) : null}
-      {categoriesOf(all).length > 0 ? (
-        <Can action="owner">
-          <div>
-            <ButtonLink
-              to="/owner/items/categories"
-              variant="ghost"
-              leadingIcon={<Tags aria-hidden="true" className="icon" />}
-            >
-              Rename or remove categories
-            </ButtonLink>
-          </div>
-        </Can>
+
+      <Toolbar>
+        <ToolbarGrow>
+          <SearchBar
+            value={search}
+            onChange={setSearch}
+            label="Search items"
+            placeholder="Search items"
+          />
+        </ToolbarGrow>
+        <SegmentedControl label="Show" options={views} value={view} onChange={setView} />
+        <BranchPicker mode="stock" label="Stock at" className="w-full sm:w-56" />
+      </Toolbar>
+
+      {categories.length > 2 || categoriesOf(all).length > 0 ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {categories.length > 2 ? (
+            <FilterChips
+              label="Category"
+              options={categories}
+              value={shownCategory}
+              onChange={setCategory}
+              className="min-w-0 md:flex-1"
+            />
+          ) : null}
+          {categoriesOf(all).length > 0 ? (
+            <Can action="owner">
+              <ButtonLink
+                to="/owner/items/categories"
+                variant="ghost"
+                size="sm"
+                leadingIcon={<Tags aria-hidden="true" className="icon" />}
+              >
+                Rename or remove categories
+              </ButtonLink>
+            </Can>
+          ) : null}
+        </div>
       ) : null}
 
       {items.isPending ? (
         <SkeletonList rows={6} label="Loading items" />
       ) : items.isError ? (
-        <div className="rounded-card border border-line bg-surface-raised">
+        <Panel>
           <ErrorState error={items.error} onRetry={() => void items.refetch()} />
-        </div>
+        </Panel>
       ) : all.length === 0 ? (
-        <div className="rounded-card border border-line bg-surface-raised">
+        <Panel>
           <EmptyState
             title="No items yet"
             description="Add what you sell, with prices and stock."
@@ -153,9 +171,9 @@ export default function OwnerItemsPage() {
               </Can>
             }
           />
-        </div>
+        </Panel>
       ) : shown.length === 0 ? (
-        <div className="rounded-card border border-line bg-surface-raised">
+        <Panel>
           <EmptyState
             title={
               view === 'archived'
@@ -178,12 +196,43 @@ export default function OwnerItemsPage() {
               ) : undefined
             }
           />
-        </div>
+        </Panel>
       ) : (
-        <ListGroup>
-          {shown.map((item) => (
+        <DataTable
+          caption="Items"
+          rows={shown}
+          rowKey={(item) => item.id}
+          rowHref={(item) => `/owner/items/${item.id}`}
+          columns={[
+            { key: 'name', header: 'Name', cell: (item) => item.name },
+            {
+              key: 'category',
+              header: 'Category',
+              from: 'lg',
+              cell: (item) => <span className="text-ink-muted">{item.category ?? '—'}</span>,
+            },
+            {
+              key: 'price',
+              header: 'Price',
+              align: 'right',
+              cell: (item) => (
+                <>
+                  <Money minor={item.price} currency={currency} />
+                  {item.unit ? (
+                    <span className="text-label text-ink-muted"> / {item.unit}</span>
+                  ) : null}
+                </>
+              ),
+            },
+            {
+              key: 'stock',
+              header: 'Stock',
+              align: 'right',
+              cell: stockOf,
+            },
+          ]}
+          mobileRow={(item) => (
             <ListItem
-              key={item.id}
               wrap
               to={`/owner/items/${item.id}`}
               title={item.name}
@@ -193,16 +242,10 @@ export default function OwnerItemsPage() {
                   {item.category ? ` · ${item.category}` : ''}
                 </>
               }
-              trailing={
-                !item.active ? (
-                  <StatusChip status="voided" label="Archived" />
-                ) : (
-                  <StockLabel item={item} />
-                )
-              }
+              trailing={stockOf(item)}
             />
-          ))}
-        </ListGroup>
+          )}
+        />
       )}
     </div>
   )

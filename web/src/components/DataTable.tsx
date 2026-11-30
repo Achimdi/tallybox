@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react'
-import { Fragment, type MouseEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { cn } from '@/lib/cn'
 import { useMediaQuery, WIDE_SCREEN } from '@/lib/useMediaQuery'
@@ -47,6 +47,18 @@ export function DataTable<Row>({
 }: DataTableProps<Row>) {
   const wide = useMediaQuery(WIDE_SCREEN)
   const navigate = useNavigate()
+  // A table wider than its frame scrolls sideways; keyboards must reach that too.
+  const frame = useRef<HTMLDivElement>(null)
+  const [scrolls, setScrolls] = useState(false)
+  useEffect(() => {
+    const element = frame.current
+    if (!element || typeof ResizeObserver === 'undefined') return
+    const check = () => setScrolls(element.scrollWidth > element.clientWidth + 1)
+    check()
+    const observer = new ResizeObserver(check)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [wide, rows.length])
 
   if (!wide && mobileRow) {
     return (
@@ -66,6 +78,10 @@ export function DataTable<Row>({
 
   return (
     <div
+      ref={frame}
+      {...(scrolls
+        ? { tabIndex: 0, role: 'region', 'aria-label': `${caption}, scrolls sideways` }
+        : {})}
       className={cn(
         'min-w-0 overflow-x-auto rounded-card border border-line bg-surface-raised',
         className,
