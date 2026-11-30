@@ -16,6 +16,7 @@ import {
   isUuid,
   readQuery,
   requireSignedInRole,
+  requireStaffCan,
   type Role,
   type SupabaseApiOptions,
   type TallyboxClient,
@@ -234,8 +235,17 @@ export function createReportsApi(
 
     async exportOrders(range, branchId) {
       await checkRange(range, branchId)
-      // A branch that isn't this business's is not found.
-      if (branchId) await branchFor(client, options, branchId)
+      // Orders are read straight from the table, so ask here what the
+      // database asks for reports: every branch is the owner's; one branch
+      // needs a branch this person may see the sales of.
+      const signedIn = await requireRole(['owner', 'staff'])
+      if (!branchId) {
+        if (signedIn.role !== 'owner') throw new AppError('permission_denied')
+      } else {
+        // A branch that isn't this business's (or theirs) is not found.
+        await branchFor(client, options, branchId)
+        await requireStaffCan(client, signedIn, 'view_sales')
+      }
       const rows: z.infer<typeof orderRow>[] = []
       let total = 0
       // Oldest first, a page at a time, up to the export limit.

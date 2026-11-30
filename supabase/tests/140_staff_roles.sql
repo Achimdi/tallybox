@@ -3,7 +3,7 @@
 
 begin;
 
-select plan(54);
+select plan(55);
 
 select tests.create_user('owner-a@a.test', '{"role":"owner","business_id":"b0000000-0000-0000-0000-00000000000a"}', 'aaaaaaaa-0000-0000-0000-0000000000a1');
 select tests.create_user('sam@a.test', '{"role":"staff","business_id":"b0000000-0000-0000-0000-00000000000a"}', 'aaaaaaaa-0000-0000-0000-0000000000a2');
@@ -330,6 +330,17 @@ select throws_ok(
        '[{"item_id":"c0000000-0000-0000-0000-000000000001","quantity":1,"unit_price":20000,"name":"Water"}]',
        'cash', null, null, null, null) $$,
   'P0001', 'permission_denied', 'but a viewer can''t sell now'
+);
+
+-- Kemi joined a month ago; a phone clock running far behind dates her sale
+-- before that: it counts from when she joined, at the branches she started at.
+select tests.authenticate_as('aaaaaaaa-0000-0000-0000-0000000000a6');
+select is(
+  public.create_offline_order('f2000000-0000-0000-0000-000000000014', 'OFF-K7QM-0014', now() - interval '45 days',
+    '[{"item_id":"c0000000-0000-0000-0000-000000000001","quantity":1,"unit_price":20000,"name":"Water"}]',
+    'cash', null, null, null, null) ->> 'branch_id',
+  current_setting('tests.main'),
+  'a sale dated before the account existed counts from when it was created'
 );
 
 -- ---------------------------------------------------------------------------

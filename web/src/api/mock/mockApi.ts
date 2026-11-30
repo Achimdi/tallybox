@@ -558,7 +558,9 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
    * allows selling (unless it changed after the sale).
    */
   function couldSellAt(db: MockDb, user: MockUser, branch: MockBranch, at: Date): boolean {
-    const when = at.toISOString()
+    // Dated before the account existed: a phone clock behind. It counts from then.
+    const sold = at.toISOString()
+    const when = sold > user.createdAt ? sold : user.createdAt
     if (!branch.active && !((branch.closedAt ?? '') >= when)) return false
     if (user.role === 'owner') return true
     const worked = db.staffBranches.some(
