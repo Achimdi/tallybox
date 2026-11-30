@@ -11,6 +11,7 @@
   },
   "scripts": {
     "dev": "npm run dev -w web",
+    "dev:demo": "npm run dev -w web -- --mode demo",
     "build": "npm run build -w web",
     "preview": "npm run preview -w web",
     "lint": "npm run lint -w web",

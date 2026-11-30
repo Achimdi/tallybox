@@ -27,7 +27,7 @@ Without any settings the app runs on **demo data kept in your browser**, and a y
 
 Open a second tab to be two people at once (each tab has its own sign-in; both share the demo data). **Reset demo data** on the welcome page puts everything back.
 
-To run against a Supabase project instead, copy `.env.example` to `.env.local` and fill it in (public values only; it explains each one).
+To run against a Supabase project instead, copy `.env.example` to `.env.local` and fill it in (public values only; it explains each one). With a `.env.local` in place, `npm run dev:demo` still starts the app on demo data.
 
 ## Commands
 
@@ -36,6 +36,7 @@ Run these from the repo root.
 | Command                  | What it does                                                     |
 | ------------------------ | ---------------------------------------------------------------- |
 | `npm run dev`            | Start the app with live reload                                   |
+| `npm run dev:demo`       | The same, always on demo data (ignores `.env.local`)             |
 | `npm run check`          | Everything CI checks: format, lint, typecheck, unit tests, build |
 | `npm run test`           | Unit and component tests                                         |
 | `npm run test:e2e`       | End-to-end tests against the production build (demo data)        |

@@ -10,6 +10,7 @@ dev-dist/
 .env
 .env.*
 !.env.example
+!.env.demo
 
 # Supabase CLI local state
 supabase/.branches/
