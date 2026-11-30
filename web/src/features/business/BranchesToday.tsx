@@ -4,7 +4,7 @@ import { useApi } from '@/api/context'
 import type { Branch } from '@/api/types'
 import { ListGroup, ListItem } from '@/components/ListItem'
 import { Money } from '@/components/Money'
-import { SectionHeader } from '@/components/SectionHeader'
+import { Panel } from '@/components/Panel'
 import { Skeleton } from '@/components/Skeleton'
 import { useSessionUser } from '@/features/auth/session'
 
@@ -32,9 +32,8 @@ export function BranchesToday({ branches }: { branches: readonly Branch[] }) {
     .sort((a, b) => (b.day?.sales ?? -1) - (a.day?.sales ?? -1))
 
   return (
-    <section className="flex flex-col gap-3">
-      <SectionHeader title="Branches today" />
-      <ListGroup>
+    <Panel title="Branches today" padding="none">
+      <ListGroup className="rounded-none border-0">
         {rows.map(({ branch, day, failed }) => (
           <ListItem
             key={branch.id}
@@ -61,6 +60,6 @@ export function BranchesToday({ branches }: { branches: readonly Branch[] }) {
           />
         ))}
       </ListGroup>
-    </section>
+    </Panel>
   )
 }

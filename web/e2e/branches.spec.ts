@@ -60,7 +60,7 @@ test('the owner sells at Lekki, and only Lekki’s stock goes down', async ({ pa
 
   // The dashboard shows Lekki's sale under Lekki.
   await page.goto('/owner/dashboard')
-  await page.getByLabel('Branch').selectOption({ label: 'Lekki' })
+  await page.getByLabel('Branch', { exact: true }).selectOption({ label: 'Lekki' })
   await expect(page.getByText('Low on stock at Lekki')).toBeVisible()
 })
 

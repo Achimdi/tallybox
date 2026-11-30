@@ -41,6 +41,8 @@ export function Panel({
       aria-labelledby={title !== undefined ? headingId : undefined}
       className={cn(
         'min-w-0 rounded-card border border-line bg-surface-raised',
+        // A list or table inside keeps to the panel's rounded corners.
+        padding === 'none' && 'overflow-hidden',
         padding === 'md' && 'p-4',
         padding === 'lg' && 'p-5 desk:p-6',
         className,
