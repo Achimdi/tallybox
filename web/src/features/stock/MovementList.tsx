@@ -64,7 +64,7 @@ export function MovementList({ movements, showItem, emptyTitle, branchName }: Mo
             <li key={move.id} className="flex items-start gap-3 px-4 py-3">
               <Arrow
                 aria-hidden="true"
-                className={cn('mt-0.5 size-5 shrink-0', up ? 'text-success' : 'text-error-strong')}
+                className={cn('mt-0.5 icon shrink-0', up ? 'text-success' : 'text-error-strong')}
               />
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="text-body font-medium break-words text-ink">

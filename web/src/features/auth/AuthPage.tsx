@@ -16,7 +16,7 @@ export function AuthPage({ title, subtitle, children }: AuthPageProps) {
         to="/"
         className="-ml-2 inline-flex min-h-12 items-center gap-1 self-start rounded-control px-2 text-label font-semibold text-primary"
       >
-        <ChevronLeft aria-hidden="true" className="size-5" />
+        <ChevronLeft aria-hidden="true" className="icon" />
         Back
       </Link>
       <header className="flex flex-col gap-1">

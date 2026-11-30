@@ -140,7 +140,7 @@ export function UpdatePrompt() {
           <Button
             onClick={refresh}
             loading={applying}
-            leadingIcon={<RefreshCw aria-hidden="true" className="size-5" />}
+            leadingIcon={<RefreshCw aria-hidden="true" className="icon" />}
           >
             Refresh
           </Button>

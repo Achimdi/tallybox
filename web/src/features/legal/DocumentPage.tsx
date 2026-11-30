@@ -17,7 +17,7 @@ export function DocumentPage({
   children: ReactNode
 }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-surface">
+    <div className="tb-roomy flex min-h-dvh flex-col bg-surface">
       <header className="border-b border-line/70">
         <div className="mx-auto flex h-16 w-full max-w-2xl items-center px-4 sm:px-6">
           <Link to="/" aria-label="Tallybox home" className="rounded-control">

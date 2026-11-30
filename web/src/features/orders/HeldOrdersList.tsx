@@ -91,7 +91,7 @@ export function HeldOrdersList({ onResume }: { onResume?: () => void } = {}) {
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-start gap-3">
-                <CirclePause aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-info" />
+                <CirclePause aria-hidden="true" className="mt-0.5 icon shrink-0 text-info" />
                 <div className="flex min-w-0 flex-col">
                   <span className="text-body font-medium break-words text-ink">
                     {hold.customerName ?? 'Held order'}

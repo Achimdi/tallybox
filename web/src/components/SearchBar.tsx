@@ -26,7 +26,7 @@ export function SearchBar({
       </label>
       <Search
         aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-ink-muted"
+        className="pointer-events-none absolute top-1/2 left-4 icon -translate-y-1/2 text-ink-muted desk:left-3"
       />
       <input
         id={id}
@@ -39,7 +39,7 @@ export function SearchBar({
         onChange={(event) => onChange(event.target.value)}
         className={cn(
           'rounded-control border-line-control bg-surface-raised text-ink placeholder:text-ink-subtle',
-          'min-h-12 w-full border pr-12 pl-12 transition-colors duration-150 hover:border-ink-muted',
+          'min-h-(--tb-control) w-full border pr-12 pl-12 transition-colors duration-150 hover:border-ink-muted desk:pr-10 desk:pl-9',
           '[&::-webkit-search-cancel-button]:appearance-none',
         )}
       />
@@ -48,9 +48,9 @@ export function SearchBar({
           type="button"
           onClick={() => onChange('')}
           aria-label="Clear search"
-          className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-ink-muted hover:text-ink"
+          className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-ink-muted hover:text-ink desk:w-10"
         >
-          <X aria-hidden="true" className="size-5" />
+          <X aria-hidden="true" className="icon" />
         </button>
       ) : null}
     </div>

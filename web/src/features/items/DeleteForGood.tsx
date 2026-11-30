@@ -61,7 +61,7 @@ export function DeleteForGood({ kind, name, home, remove, busy }: DeleteForGoodP
           variant="danger"
           onClick={() => setAsking(true)}
           disabled={!online}
-          leadingIcon={<Trash2 aria-hidden="true" className="size-5" />}
+          leadingIcon={<Trash2 aria-hidden="true" className="icon" />}
         >
           Delete {kind}
         </Button>

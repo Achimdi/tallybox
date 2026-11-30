@@ -453,7 +453,7 @@ export default function ReportsPage() {
             loading={busy === 'csv'}
             loadingLabel="Preparing…"
             disabled={!valid || !online}
-            leadingIcon={<FileSpreadsheet aria-hidden="true" className="size-5" />}
+            leadingIcon={<FileSpreadsheet aria-hidden="true" className="icon" />}
           >
             Export CSV
           </Button>
@@ -463,7 +463,7 @@ export default function ReportsPage() {
             loading={busy === 'pdf'}
             loadingLabel="Preparing…"
             disabled={!report.data || !valid}
-            leadingIcon={<FileDown aria-hidden="true" className="size-5" />}
+            leadingIcon={<FileDown aria-hidden="true" className="icon" />}
           >
             PDF summary
           </Button>

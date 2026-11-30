@@ -99,7 +99,7 @@ export default function OwnerHomePage() {
           <Can action="sell">
             <ButtonLink
               to="/owner/new-order"
-              leadingIcon={<CirclePlus aria-hidden="true" className="size-5" />}
+              leadingIcon={<CirclePlus aria-hidden="true" className="icon" />}
             >
               New order
             </ButtonLink>
@@ -108,7 +108,7 @@ export default function OwnerHomePage() {
             <ButtonLink
               to="/owner/restock"
               variant="secondary"
-              leadingIcon={<Truck aria-hidden="true" className="size-5" />}
+              leadingIcon={<Truck aria-hidden="true" className="icon" />}
             >
               Restock
             </ButtonLink>
@@ -117,7 +117,7 @@ export default function OwnerHomePage() {
             <ButtonLink
               to="/owner/items/new"
               variant="secondary"
-              leadingIcon={<PackagePlus aria-hidden="true" className="size-5" />}
+              leadingIcon={<PackagePlus aria-hidden="true" className="icon" />}
             >
               Add item
             </ButtonLink>
@@ -131,14 +131,14 @@ export default function OwnerHomePage() {
           <ListGroup>
             <ListItem
               to="/owner/items/new"
-              leading={<Package aria-hidden="true" className="size-5" />}
+              leading={<Package aria-hidden="true" className="icon" />}
               title="Add your first items"
               subtitle="What you sell, with prices and stock"
               trailing={needsItems ? undefined : <StatusChip status="completed" label="Done" />}
             />
             <ListItem
               to="/owner/staff/new"
-              leading={<UserPlus aria-hidden="true" className="size-5" />}
+              leading={<UserPlus aria-hidden="true" className="icon" />}
               title="Create a staff account"
               subtitle={`Staff sign in with your business code: ${user.businessCode ?? ''}`}
               trailing={needsStaff ? undefined : <StatusChip status="completed" label="Done" />}

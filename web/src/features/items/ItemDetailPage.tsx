@@ -235,7 +235,7 @@ export default function ItemDetailPage() {
           <ButtonLink
             to={`/owner/items/${item.id}/edit`}
             variant="secondary"
-            leadingIcon={<Pencil aria-hidden="true" className="size-5" />}
+            leadingIcon={<Pencil aria-hidden="true" className="icon" />}
           >
             Edit
           </ButtonLink>
@@ -244,7 +244,7 @@ export default function ItemDetailPage() {
           <ButtonLink
             to={`/owner/restock?item=${item.id}`}
             variant="secondary"
-            leadingIcon={<Truck aria-hidden="true" className="size-5" />}
+            leadingIcon={<Truck aria-hidden="true" className="icon" />}
           >
             Restock
           </ButtonLink>
@@ -254,7 +254,7 @@ export default function ItemDetailPage() {
           <ButtonLink
             to={`/owner/items/${item.id}/adjust`}
             variant="secondary"
-            leadingIcon={<Scale aria-hidden="true" className="size-5" />}
+            leadingIcon={<Scale aria-hidden="true" className="icon" />}
           >
             Adjust
           </ButtonLink>
@@ -267,9 +267,9 @@ export default function ItemDetailPage() {
             loading={setArchived.isPending && !confirming}
             leadingIcon={
               item.active ? (
-                <Archive aria-hidden="true" className="size-5" />
+                <Archive aria-hidden="true" className="icon" />
               ) : (
-                <RotateCcw aria-hidden="true" className="size-5" />
+                <RotateCcw aria-hidden="true" className="icon" />
               )
             }
           >

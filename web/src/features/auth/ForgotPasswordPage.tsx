@@ -22,7 +22,7 @@ export default function ForgotPasswordPage() {
         </ol>
         <ListGroup>
           <ListItem
-            leading={<Mail aria-hidden="true" className="size-5" />}
+            leading={<Mail aria-hidden="true" className="icon" />}
             title={SUPPORT_EMAIL}
             subtitle="Tallybox support"
           />

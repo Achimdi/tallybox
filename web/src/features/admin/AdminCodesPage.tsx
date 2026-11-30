@@ -83,7 +83,7 @@ export default function AdminCodesPage() {
         <h1 className="text-title-lg text-ink">Activation codes</h1>
         <ButtonLink
           to="/admin/codes/new"
-          leadingIcon={<Plus aria-hidden="true" className="size-5" />}
+          leadingIcon={<Plus aria-hidden="true" className="icon" />}
         >
           Generate code
         </ButtonLink>

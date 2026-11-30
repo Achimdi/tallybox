@@ -30,18 +30,18 @@ export function StatCard({ label, value, icon: Icon, trend, className }: StatCar
   return (
     <div
       className={cn(
-        'flex flex-col gap-1 rounded-card border border-line bg-surface-raised p-4 shadow-soft',
+        'flex flex-col gap-1 rounded-card border border-line bg-surface-raised p-4 desk:gap-0.5 desk:px-4 desk:py-3',
         className,
       )}
     >
       <div className="flex items-center justify-between gap-2 text-ink-muted">
         <span className="text-label">{label}</span>
-        {Icon ? <Icon aria-hidden="true" className="size-5" /> : null}
+        {Icon ? <Icon aria-hidden="true" className="icon-sm text-ink-subtle" /> : null}
       </div>
       <div className="text-title-lg break-words text-ink tabular-nums">{value}</div>
       {trend && trendStyle && TrendIcon ? (
         <div className={cn('flex items-center gap-1 text-label', trendStyle.className)}>
-          <TrendIcon aria-hidden="true" className="size-4" />
+          <TrendIcon aria-hidden="true" className="icon-sm" />
           <span className="sr-only">{trendStyle.word}: </span>
           <span className="tabular-nums">{trend.label}</span>
         </div>

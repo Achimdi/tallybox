@@ -47,9 +47,9 @@ export function FilterChips<Value extends string>({
             aria-checked={selected}
             onClick={() => onChange(option.value)}
             className={cn(
-              'inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-full border px-4 text-label whitespace-nowrap transition-colors duration-150',
+              'inline-flex min-h-(--tb-chip) shrink-0 items-center gap-1.5 rounded-full border px-4 text-label whitespace-nowrap transition-colors duration-150 desk:px-3',
               selected
-                ? 'border-primary bg-primary text-on-primary'
+                ? 'border-primary bg-primary-soft font-semibold text-primary-pressed'
                 : 'border-line-control bg-surface-raised text-ink hover:bg-surface-sunken',
             )}
           >
@@ -58,7 +58,9 @@ export function FilterChips<Value extends string>({
               <span
                 className={cn(
                   'rounded-full px-1.5 text-caption font-semibold tabular-nums',
-                  selected ? 'bg-teal-800 text-white' : 'bg-surface-sunken text-ink-muted',
+                  selected
+                    ? 'bg-teal-100 text-primary-pressed'
+                    : 'bg-surface-sunken text-ink-muted',
                 )}
               >
                 {option.count}

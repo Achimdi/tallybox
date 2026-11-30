@@ -48,7 +48,7 @@ export function RadioCards<Value extends string>({
             key={option.value}
             htmlFor={optionId}
             className={cn(
-              'flex min-h-14 cursor-pointer items-start gap-3 rounded-control border-2 p-3 transition-colors duration-150',
+              'flex min-h-(--tb-row) cursor-pointer items-start gap-3 rounded-control border-2 p-3 transition-colors duration-150',
               checked ? 'border-primary bg-primary-soft' : 'border-line-control bg-surface-raised',
             )}
           >

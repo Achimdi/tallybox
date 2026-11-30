@@ -92,7 +92,7 @@ export default function StaffListPage() {
         {owner && staff.data && staff.data.length > 0 ? (
           <ButtonLink
             to="/owner/staff/new"
-            leadingIcon={<UserPlus aria-hidden="true" className="size-5" />}
+            leadingIcon={<UserPlus aria-hidden="true" className="icon" />}
           >
             Add staff
           </ButtonLink>

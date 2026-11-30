@@ -64,7 +64,7 @@ export function InstallHint({ className }: { className?: string }) {
         className,
       )}
     >
-      <Smartphone aria-hidden="true" className="mt-3 size-5 shrink-0 text-primary" />
+      <Smartphone aria-hidden="true" className="mt-3 icon shrink-0 text-primary" />
       <div className="flex min-w-0 flex-1 flex-col gap-2 py-2.5">
         <p className="text-body font-semibold text-ink">Add Tallybox to your home screen</p>
         {installEvent ? (
@@ -76,7 +76,7 @@ export function InstallHint({ className }: { className?: string }) {
               <Button
                 variant="secondary"
                 onClick={() => void install()}
-                leadingIcon={<Download aria-hidden="true" className="size-5" />}
+                leadingIcon={<Download aria-hidden="true" className="icon" />}
               >
                 Install
               </Button>
@@ -94,7 +94,7 @@ export function InstallHint({ className }: { className?: string }) {
         aria-label="Dismiss install hint"
         className="flex size-12 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-surface-sunken hover:text-ink"
       >
-        <X aria-hidden="true" className="size-5" />
+        <X aria-hidden="true" className="icon" />
       </button>
     </aside>
   )

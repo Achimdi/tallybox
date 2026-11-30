@@ -28,7 +28,7 @@ export function CheckboxField({
     <label
       htmlFor={id}
       className={cn(
-        'flex min-h-14 items-start gap-3 rounded-control border-2 p-3 transition-colors duration-150',
+        'flex min-h-(--tb-row) items-start gap-3 rounded-control border-2 p-3 transition-colors duration-150',
         disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
         checked && emphasis
           ? 'border-success bg-success-soft'

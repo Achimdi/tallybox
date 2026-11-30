@@ -119,7 +119,7 @@ export default function GenerateCodePage() {
           <div className="flex flex-col gap-3">
             <Button
               onClick={() => void copy(fresh.code)}
-              leadingIcon={<Copy aria-hidden="true" className="size-5" />}
+              leadingIcon={<Copy aria-hidden="true" className="icon" />}
             >
               Copy code
             </Button>
@@ -129,7 +129,7 @@ export default function GenerateCodePage() {
               rel="noopener noreferrer"
               className={cn(buttonClasses({ variant: 'secondary' }), 'hover:bg-surface-sunken')}
             >
-              <MessageCircle aria-hidden="true" className="size-5" />
+              <MessageCircle aria-hidden="true" className="icon" />
               <span>Share on WhatsApp</span>
             </a>
           </div>

@@ -77,7 +77,7 @@ function VoidOrder({ order }: { order: Order }) {
           setOpen(true)
         }}
         disabled={!online}
-        leadingIcon={<Ban aria-hidden="true" className="size-5" />}
+        leadingIcon={<Ban aria-hidden="true" className="icon" />}
       >
         Void order
       </Button>

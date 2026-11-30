@@ -200,7 +200,7 @@ function SettingsForm({ settings }: { settings: BusinessSettings }) {
             <Button
               variant="secondary"
               onClick={() => fileInput.current?.click()}
-              leadingIcon={<ImageUp aria-hidden="true" className="size-5" />}
+              leadingIcon={<ImageUp aria-hidden="true" className="icon" />}
             >
               {shownLogo ? 'Change' : 'Add logo'}
             </Button>
@@ -208,7 +208,7 @@ function SettingsForm({ settings }: { settings: BusinessSettings }) {
               <Button
                 variant="ghost"
                 onClick={() => setLogo(null)}
-                leadingIcon={<Trash2 aria-hidden="true" className="size-5" />}
+                leadingIcon={<Trash2 aria-hidden="true" className="icon" />}
               >
                 Remove
               </Button>

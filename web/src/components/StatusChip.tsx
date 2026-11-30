@@ -96,7 +96,7 @@ export function StatusChip({ status, label, className }: StatusChipProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-caption font-semibold whitespace-nowrap',
+        'inline-flex items-center gap-1 rounded-badge px-2 py-1 text-caption font-semibold whitespace-nowrap desk:py-0.5',
         style.className,
         className,
       )}

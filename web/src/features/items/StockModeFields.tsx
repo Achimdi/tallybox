@@ -147,7 +147,7 @@ export function StockModeFields({
                       onClick={() =>
                         set({ supplies: draft.supplies.filter((entry) => entry.key !== row.key) })
                       }
-                      leadingIcon={<Trash2 aria-hidden="true" className="size-5" />}
+                      leadingIcon={<Trash2 aria-hidden="true" className="icon" />}
                       aria-label={`Remove supply ${index + 1}`}
                     >
                       Remove
@@ -166,7 +166,7 @@ export function StockModeFields({
                       ],
                     })
                   }
-                  leadingIcon={<Plus aria-hidden="true" className="size-5" />}
+                  leadingIcon={<Plus aria-hidden="true" className="icon" />}
                 >
                   Add another supply
                 </Button>

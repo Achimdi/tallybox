@@ -14,7 +14,7 @@ interface QuantityStepperProps {
 }
 
 const STEP_BUTTON =
-  'flex size-12 items-center justify-center rounded-control text-ink transition-colors duration-150 ' +
+  'flex size-(--tb-control) items-center justify-center rounded-control text-ink transition-colors duration-150 ' +
   'enabled:hover:bg-surface-sunken enabled:active:bg-line disabled:cursor-not-allowed disabled:opacity-40'
 
 /** Minus and plus buttons around a quantity. Whole numbers only. */
@@ -45,7 +45,7 @@ export function QuantityStepper({
         onClick={() => onChange(clamp(value - 1))}
         className={STEP_BUTTON}
       >
-        <Minus aria-hidden="true" className="size-5" />
+        <Minus aria-hidden="true" className="icon" />
       </button>
       <output
         aria-live="polite"
@@ -60,7 +60,7 @@ export function QuantityStepper({
         onClick={() => onChange(clamp(value + 1))}
         className={STEP_BUTTON}
       >
-        <Plus aria-hidden="true" className="size-5" />
+        <Plus aria-hidden="true" className="icon" />
       </button>
     </div>
   )

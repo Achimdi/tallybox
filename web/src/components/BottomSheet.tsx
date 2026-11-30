@@ -41,9 +41,9 @@ export function BottomSheet({
             </div>
             <Dialog.Close
               aria-label="Close"
-              className="flex size-12 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-surface-sunken hover:text-ink"
+              className="flex size-(--tb-control) shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-surface-sunken hover:text-ink"
             >
-              <X aria-hidden="true" className="size-5" />
+              <X aria-hidden="true" className="icon" />
             </Dialog.Close>
           </div>
           <div className="overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">

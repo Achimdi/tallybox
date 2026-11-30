@@ -14,14 +14,14 @@ type BannerTone = 'error' | 'warning' | 'success' | 'info'
 const TONES: Record<BannerTone, { icon: LucideIcon; className: string }> = {
   error: {
     icon: CircleExclamationPoint,
-    className: 'border-error bg-error-soft text-error-strong',
+    className: 'border-error-100 bg-error-soft text-error-strong',
   },
   warning: {
     icon: TriangleExclamationPoint,
-    className: 'border-warning bg-warning-soft text-warning',
+    className: 'border-amber-200 bg-warning-soft text-warning',
   },
-  success: { icon: CircleCheck, className: 'border-success bg-success-soft text-success' },
-  info: { icon: Info, className: 'border-info bg-info-soft text-info' },
+  success: { icon: CircleCheck, className: 'border-success-100 bg-success-soft text-success' },
+  info: { icon: Info, className: 'border-line bg-surface-raised text-ink' },
 }
 
 interface BannerProps {
@@ -39,9 +39,13 @@ export function Banner({ tone, title, description, action, className }: BannerPr
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className={cn('flex items-start gap-3 rounded-control border p-4', toneClass, className)}
+      className={cn(
+        'flex items-start gap-3 rounded-control border p-4 desk:px-4 desk:py-3',
+        toneClass,
+        className,
+      )}
     >
-      <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+      <Icon aria-hidden="true" className="mt-0.5 icon shrink-0" />
       <div className="flex min-w-0 flex-col gap-1">
         <p className="text-body font-semibold">{title}</p>
         {description ? <p className="text-label font-normal text-ink">{description}</p> : null}

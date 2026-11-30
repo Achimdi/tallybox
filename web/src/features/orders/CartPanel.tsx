@@ -270,7 +270,7 @@ export function CartPanel({ items, supplies, branchId, onDone }: CartPanelProps)
                   variant="ghost"
                   onClick={() => setQuantity(line.itemId, 0)}
                   aria-label={`Remove ${line.item?.name ?? 'item'}`}
-                  leadingIcon={<Trash2 aria-hidden="true" className="size-5" />}
+                  leadingIcon={<Trash2 aria-hidden="true" className="icon" />}
                 >
                   Remove
                 </Button>
@@ -359,7 +359,7 @@ export function CartPanel({ items, supplies, branchId, onDone }: CartPanelProps)
           loading={saveHeld.isPending}
           loadingLabel="Holding…"
           disabled={!online || busy}
-          leadingIcon={<CirclePause aria-hidden="true" className="size-5" />}
+          leadingIcon={<CirclePause aria-hidden="true" className="icon" />}
         >
           Hold order
         </Button>
@@ -367,7 +367,7 @@ export function CartPanel({ items, supplies, branchId, onDone }: CartPanelProps)
           size="lg"
           onClick={() => setConfirming(true)}
           disabled={!canConfirm}
-          leadingIcon={<CircleCheckBig aria-hidden="true" className="size-5" />}
+          leadingIcon={<CircleCheckBig aria-hidden="true" className="icon" />}
           fullWidth
         >
           Confirm order

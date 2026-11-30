@@ -18,7 +18,7 @@ export default function SupportPage() {
           <p>Write to us about anything: help, an activation code, or your access period.</p>
           <div className="flex flex-col gap-3 sm:flex-row">
             <ContactLink reason="contact" className={buttonClasses({ size: 'lg' })}>
-              <Mail aria-hidden="true" className="size-5" />
+              <Mail aria-hidden="true" className="icon" />
               Email us
             </ContactLink>
             <a

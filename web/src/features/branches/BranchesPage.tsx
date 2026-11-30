@@ -56,7 +56,7 @@ export default function BranchesPage() {
             <ListItem
               key={branch.id}
               to={`/owner/branches/${branch.id}`}
-              leading={<Store aria-hidden="true" className="size-5" />}
+              leading={<Store aria-hidden="true" className="icon" />}
               title={branch.name}
               subtitle={
                 <span className="flex flex-col gap-1">
@@ -78,7 +78,7 @@ export default function BranchesPage() {
         {verdict === 'ok' ? (
           <ButtonLink
             to="/owner/branches/new"
-            leadingIcon={<CirclePlus aria-hidden="true" className="size-5" />}
+            leadingIcon={<CirclePlus aria-hidden="true" className="icon" />}
           >
             Add branch
           </ButtonLink>

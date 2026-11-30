@@ -45,7 +45,7 @@ export function PendingSalesList() {
           <Button
             variant="secondary"
             onClick={requestSend}
-            leadingIcon={<CloudUpload aria-hidden="true" className="size-5" />}
+            leadingIcon={<CloudUpload aria-hidden="true" className="icon" />}
           >
             Send now
           </Button>
@@ -62,7 +62,7 @@ export function PendingSalesList() {
             <ListItem
               wrap
               to={`${base}/orders/offline/${sale.input.clientOrderId}`}
-              leading={<ReceiptText aria-hidden="true" className="size-5" />}
+              leading={<ReceiptText aria-hidden="true" className="icon" />}
               title={`${sale.input.offlineRef} · ${formatDateTime(new Date(sale.input.soldAt), timezone)}`}
               subtitle={itemWord(sale)}
               trailing={

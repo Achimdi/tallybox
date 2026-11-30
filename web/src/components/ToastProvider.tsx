@@ -57,7 +57,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               type={toast.tone === 'error' ? 'foreground' : 'background'}
               className="flex items-start gap-3 rounded-card border border-line bg-surface-raised py-2 pr-2 pl-4 shadow-raised data-[state=closed]:animate-fade-out data-[state=open]:animate-sheet-up"
             >
-              <Icon aria-hidden="true" className={cn('mt-3 size-5 shrink-0', tone.className)} />
+              <Icon aria-hidden="true" className={cn('mt-3 icon shrink-0', tone.className)} />
               <div className="flex min-w-0 flex-1 flex-col py-2.5">
                 <Toast.Title className="text-body font-semibold text-ink">
                   {toast.title}
@@ -72,7 +72,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 aria-label="Dismiss"
                 className="flex size-12 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-surface-sunken hover:text-ink"
               >
-                <X aria-hidden="true" className="size-5" />
+                <X aria-hidden="true" className="icon" />
               </Toast.Close>
             </Toast.Root>
           )

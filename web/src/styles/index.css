@@ -19,8 +19,8 @@
     background-color: var(--tb-surface);
     color: var(--tb-ink);
     font-family: var(--font-sans);
-    font-size: 1rem;
-    line-height: 1.5rem;
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -45,12 +45,38 @@
     cursor: pointer;
   }
 
-  /* 16px inputs stop iOS Safari zooming the page when a field is focused. */
+  /* 16px inputs stop iOS Safari zooming the page when a field is focused.
+     Desktops with a mouse or trackpad follow the denser body size. */
   input,
   select,
   textarea {
     font-size: 1rem;
   }
+  @media (min-width: 64rem) and (pointer: fine) {
+    input,
+    select,
+    textarea {
+      font-size: var(--text-body);
+    }
+  }
+}
+
+/* Desktop with a mouse or trackpad (the denser step in tokens.css). */
+@custom-variant desk (@media (min-width: 64rem) and (pointer: fine));
+
+/* Icons follow the size tokens: 20px on touch screens, 16px on desktop. */
+@utility icon {
+  width: var(--tb-icon);
+  height: var(--tb-icon);
+}
+@utility icon-sm {
+  width: var(--tb-icon-sm);
+  height: var(--tb-icon-sm);
+}
+
+/* Panels on the page are flat; the public website keeps a soft lift. */
+@utility shadow-soft {
+  box-shadow: var(--tb-shadow-soft);
 }
 
 /* Screen-edge padding that respects phone notches and home indicators. */

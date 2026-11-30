@@ -152,7 +152,7 @@ export default function ProfilePage() {
       <Button
         variant="secondary"
         onClick={guarded.signOut}
-        leadingIcon={<LogOut aria-hidden="true" className="size-5" />}
+        leadingIcon={<LogOut aria-hidden="true" className="icon" />}
       >
         Sign out
       </Button>

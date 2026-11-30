@@ -39,7 +39,7 @@ export function BranchesToday({ branches }: { branches: readonly Branch[] }) {
           <ListItem
             key={branch.id}
             to={`/owner/branches/${branch.id}`}
-            leading={<Store aria-hidden="true" className="size-5" />}
+            leading={<Store aria-hidden="true" className="icon" />}
             title={branch.name}
             wrap
             subtitle={

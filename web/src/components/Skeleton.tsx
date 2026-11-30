@@ -14,7 +14,7 @@ export function SkeletonList({ rows = 4, label = 'Loading' }: { rows?: number; l
     >
       <span className="sr-only">{label}</span>
       {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className="flex min-h-14 items-center gap-3 px-4 py-3">
+        <div key={index} className="flex min-h-(--tb-row) items-center gap-3 px-4 py-3 desk:py-2">
           <Skeleton className="size-9 rounded-full" />
           <div className="flex flex-1 flex-col gap-2">
             <Skeleton className="h-4 w-2/3" />

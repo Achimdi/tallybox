@@ -44,7 +44,7 @@ export function ConfirmDialog({
     >
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 z-40 bg-scrim data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in" />
-        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-card bg-surface-raised p-6 shadow-raised data-[state=closed]:animate-fade-out data-[state=open]:animate-pop-in">
+        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-card bg-surface-raised p-6 shadow-raised data-[state=closed]:animate-fade-out data-[state=open]:animate-pop-in desk:p-5">
           <AlertDialog.Title className="text-title text-ink">{title}</AlertDialog.Title>
           <AlertDialog.Description className="text-body text-ink-muted">
             {description}

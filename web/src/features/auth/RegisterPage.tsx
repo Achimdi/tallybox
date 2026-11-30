@@ -193,7 +193,7 @@ export default function RegisterPage() {
           <p aria-live="polite" className="min-h-5 text-label font-medium">
             {codeIsFree ? (
               <span className="flex items-center gap-1.5 text-success">
-                <CircleCheck aria-hidden="true" className="size-4" />
+                <CircleCheck aria-hidden="true" className="icon-sm" />
                 {typedCode} is available
               </span>
             ) : settled && availability.isFetching ? (

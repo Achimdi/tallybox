@@ -75,7 +75,7 @@ export default function OfflineSalePage() {
             <Button
               variant="secondary"
               onClick={requestSend}
-              leadingIcon={<CloudUpload aria-hidden="true" className="size-5" />}
+              leadingIcon={<CloudUpload aria-hidden="true" className="icon" />}
             >
               Send now
             </Button>
@@ -94,7 +94,7 @@ export default function OfflineSalePage() {
         />
       ) : (
         <p className="flex items-center gap-2 text-body text-ink-muted">
-          <TriangleAlert aria-hidden="true" className="size-5 text-warning" />
+          <TriangleAlert aria-hidden="true" className="icon text-warning" />
           The receipt can be made once the phone is back online.
         </p>
       )}

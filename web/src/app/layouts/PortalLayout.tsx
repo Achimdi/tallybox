@@ -63,7 +63,7 @@ export function PortalLayout({ portal }: PortalLayoutProps) {
             aria-label="Sign out"
             className="flex size-12 items-center justify-center rounded-control text-ink-muted hover:bg-surface-sunken hover:text-ink"
           >
-            <LogOut aria-hidden="true" className="size-5" />
+            <LogOut aria-hidden="true" className="icon" />
           </button>
         </div>
       </header>

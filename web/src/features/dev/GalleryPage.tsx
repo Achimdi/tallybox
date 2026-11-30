@@ -1,9 +1,20 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Banknote, Package, Plus, ReceiptText, Share2, User } from 'lucide-react'
+import {
+  Banknote,
+  Package,
+  Pencil,
+  Plus,
+  ReceiptText,
+  Share2,
+  Trash2,
+  Truck,
+  User,
+} from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router'
 import { z } from 'zod'
+import { ActionBar } from '@/components/ActionBar'
 import { BottomSheet } from '@/components/BottomSheet'
 import { Logo, LogoSymbol } from '@/components/brand/Logo'
 import { TallyLoader } from '@/components/brand/TallyLoader'
@@ -11,19 +22,26 @@ import { TallyMark } from '@/components/brand/TallyMark'
 import { Button } from '@/components/Button'
 import { CartBar } from '@/components/CartBar'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { DataTable } from '@/components/DataTable'
+import { FilterChips } from '@/components/FilterChips'
+import { IconButton } from '@/components/IconButton'
 import { ItemCard } from '@/components/ItemCard'
 import { ListGroup, ListItem } from '@/components/ListItem'
 import { Money } from '@/components/Money'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
 import { QuantityStepper } from '@/components/QuantityStepper'
 import { RadioCards } from '@/components/RadioCards'
 import { SearchBar } from '@/components/SearchBar'
 import { SectionHeader } from '@/components/SectionHeader'
+import { SegmentedControl } from '@/components/SegmentedControl'
 import { Skeleton, SkeletonList } from '@/components/Skeleton'
 import { StatCard } from '@/components/StatCard'
 import { EmptyState, ErrorState, PermissionDenied } from '@/components/states'
 import { StatusChip } from '@/components/StatusChip'
 import { SuccessCheck } from '@/components/SuccessCheck'
 import { TextField } from '@/components/TextField'
+import { Toolbar, ToolbarGrow } from '@/components/Toolbar'
 import { useToast } from '@/components/toast-context'
 import { Banner } from '@/components/Banner'
 import { BarList } from '@/features/reports/BarList'
@@ -100,6 +118,8 @@ export default function GalleryPage() {
   const cartCount = sumMinor(Object.values(cart))
   const cartTotal = sumMinor(DEMO_ITEMS.map((item) => item.price * (cart[item.id] ?? 0)))
 
+  const [view, setView] = useState<'on_sale' | 'low' | 'archived'>('on_sale')
+
   const fakeConfirm = () => {
     setConfirming(true)
     window.setTimeout(() => {
@@ -122,7 +142,8 @@ export default function GalleryPage() {
         </Link>
         <h1 className="text-title-lg text-ink">Design gallery</h1>
         <p className="text-body text-ink-muted">
-          Development only. Every shared component, with the Tallybox tokens.
+          Development only. Every shared component, with the Tallybox tokens. Sizes follow the
+          screen: touch screens keep 48px controls; desktops with a mouse get the denser step.
         </p>
       </header>
 
@@ -158,12 +179,12 @@ export default function GalleryPage() {
 
       <Section title="Type">
         <div className="flex flex-col gap-2">
-          <p className="text-display">Display 32</p>
-          <p className="text-title-lg">Title large 24</p>
-          <p className="text-title">Title 20</p>
-          <p className="text-body-lg">Body large 18</p>
-          <p className="text-body">Body 16. Short, friendly, plain.</p>
-          <p className="text-label">Label 14</p>
+          <p className="text-display">Display 32 (website)</p>
+          <p className="text-title-lg">Page title, 22 phone / 24 desktop</p>
+          <p className="text-title">Section heading, 18 phone / 17 desktop</p>
+          <p className="text-body-lg">Body large, 18 phone / 16 desktop</p>
+          <p className="text-body">Body, 16 phone / 14 desktop. Short, friendly, plain.</p>
+          <p className="text-label">Label, 14 phone / 13 desktop</p>
           <p className="text-caption">Caption 12</p>
           <p className="text-title tabular-nums">
             Tabular numerals: <Money minor={111111} currency={CURRENCY} /> ·{' '}
@@ -178,15 +199,139 @@ export default function GalleryPage() {
           <Button variant="secondary">Secondary</Button>
           <Button variant="ghost">Ghost</Button>
           <Button variant="danger">Danger</Button>
+          <Button variant="danger-ghost">Void order</Button>
         </Row>
         <Row>
-          <Button leadingIcon={<Plus aria-hidden="true" className="size-5" />}>Add item</Button>
+          <Button size="sm" variant="secondary">
+            Small
+          </Button>
+          <IconButton label="Edit" icon={Pencil} variant="secondary" />
+          <IconButton label="Remove" icon={Trash2} variant="danger-ghost" size="sm" />
+        </Row>
+        <Row>
+          <Button leadingIcon={<Plus aria-hidden="true" className="icon" />}>Add item</Button>
           <Button loading={loadingDemo} loadingLabel="Saving…" onClick={fakeLoad}>
             Tap to load
           </Button>
           <Button disabled>Disabled</Button>
           <Button size="lg">Large</Button>
         </Row>
+      </Section>
+
+      <Section title="Page header, panels and toolbar">
+        <PageHeader
+          back={{ to: '/dev/gallery', label: 'Items' }}
+          title="Paracetamol 500mg"
+          meta={<StatusChip status="low_stock" label="6 left" />}
+          subtitle="Medicines · ₦450.00 a pack"
+          actions={
+            <>
+              <Button
+                variant="secondary"
+                leadingIcon={<Pencil aria-hidden="true" className="icon" />}
+              >
+                Edit
+              </Button>
+              <Button leadingIcon={<Truck aria-hidden="true" className="icon" />}>Restock</Button>
+            </>
+          }
+        />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Panel title="Prices" description="Only you see the cost price.">
+            <p className="text-body text-ink">Selling ₦450.00 · cost ₦300.00</p>
+          </Panel>
+          <Panel title="At each branch" padding="none">
+            <ListGroup className="rounded-none border-0">
+              <ListItem title="Main branch" trailing={<span className="tabular-nums">22</span>} />
+              <ListItem title="Lekki" trailing={<span className="tabular-nums">20</span>} />
+            </ListGroup>
+          </Panel>
+        </div>
+        <Toolbar label="Filter items">
+          <ToolbarGrow>
+            <SearchBar
+              value=""
+              onChange={() => undefined}
+              label="Search items"
+              placeholder="Search items"
+            />
+          </ToolbarGrow>
+          <SegmentedControl
+            label="Show"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: 'on_sale', label: 'On sale', count: 39 },
+              { value: 'low', label: 'Low stock', count: 6 },
+              { value: 'archived', label: 'Archived', count: 1 },
+            ]}
+          />
+        </Toolbar>
+        <FilterChips
+          label="Category"
+          value="all"
+          onChange={() => undefined}
+          options={[
+            { value: 'all', label: 'All categories' },
+            { value: 'medicines', label: 'Medicines' },
+            { value: 'drinks', label: 'Drinks' },
+          ]}
+        />
+      </Section>
+
+      <Section title="Data table">
+        <p className="text-label text-ink-muted">
+          A table from 768px up; the usual list rows on phones.
+        </p>
+        <DataTable
+          caption="Items"
+          rows={DEMO_ITEMS}
+          rowKey={(item) => item.id}
+          rowHref={() => '/dev/gallery'}
+          columns={[
+            { key: 'name', header: 'Name', cell: (item) => item.name },
+            {
+              key: 'price',
+              header: 'Price',
+              align: 'right',
+              cell: (item) => <Money minor={item.price} currency={CURRENCY} />,
+            },
+            { key: 'stock', header: 'Stock', align: 'right', cell: (item) => item.quantity },
+            {
+              key: 'status',
+              header: 'Status',
+              from: 'lg',
+              cell: (item) =>
+                item.quantity === 0 ? (
+                  <StatusChip status="out_of_stock" />
+                ) : item.quantity <= item.low ? (
+                  <StatusChip status="low_stock" />
+                ) : (
+                  <StatusChip status="in_stock" />
+                ),
+            },
+          ]}
+          mobileRow={(item) => (
+            <ListItem
+              to="/dev/gallery"
+              title={item.name}
+              subtitle={<Money minor={item.price} currency={CURRENCY} />}
+              trailing={<span className="tabular-nums">{item.quantity}</span>}
+            />
+          )}
+        />
+      </Section>
+
+      <Section title="Form action bar">
+        <Panel padding="lg" title="Business settings">
+          <div className="flex flex-col gap-4">
+            <TextField label="Business name" defaultValue="Sunrise Pharmacy" />
+            <ActionBar>
+              <Button variant="secondary">Cancel</Button>
+              <Button>Save changes</Button>
+            </ActionBar>
+          </div>
+        </Panel>
       </Section>
 
       <Section title="Text fields with validation">

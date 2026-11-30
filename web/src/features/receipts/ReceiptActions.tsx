@@ -125,7 +125,7 @@ function Actions({ receipt, currencyCode }: { receipt: ReceiptData; currencyCode
           onClick={() => void run(share)}
           loading={busy === 'share'}
           loadingLabel="Preparing…"
-          leadingIcon={<Share2 aria-hidden="true" className="size-5" />}
+          leadingIcon={<Share2 aria-hidden="true" className="icon" />}
         >
           {share.label}
         </Button>
@@ -136,7 +136,7 @@ function Actions({ receipt, currencyCode }: { receipt: ReceiptData; currencyCode
         rel="noopener noreferrer"
         className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-control border border-line-control bg-surface-raised px-4 text-body font-semibold text-ink transition-colors duration-150 hover:bg-surface-sunken"
       >
-        <MessageCircle aria-hidden="true" className="size-5" />
+        <MessageCircle aria-hidden="true" className="icon" />
         {number ? 'Send on WhatsApp' : 'Share on WhatsApp'}
       </a>
       <div className="grid grid-cols-3 gap-2">
@@ -149,7 +149,7 @@ function Actions({ receipt, currencyCode }: { receipt: ReceiptData; currencyCode
               onClick={() => void run(output)}
               loading={busy === output.id}
               loadingLabel="Preparing…"
-              leadingIcon={<Icon aria-hidden="true" className="size-5" />}
+              leadingIcon={<Icon aria-hidden="true" className="icon" />}
               className="flex-col gap-1 px-1 text-label"
             >
               {output.label.replace('Download ', '')}
@@ -159,7 +159,7 @@ function Actions({ receipt, currencyCode }: { receipt: ReceiptData; currencyCode
         <Button
           variant="ghost"
           onClick={() => setPaperOpen(true)}
-          leadingIcon={<Printer aria-hidden="true" className="size-5" />}
+          leadingIcon={<Printer aria-hidden="true" className="icon" />}
           className="flex-col gap-1 px-1 text-label"
         >
           Print
@@ -175,7 +175,7 @@ function Actions({ receipt, currencyCode }: { receipt: ReceiptData; currencyCode
           <Button
             size="lg"
             fullWidth
-            leadingIcon={<Printer aria-hidden="true" className="size-5" />}
+            leadingIcon={<Printer aria-hidden="true" className="icon" />}
             onClick={() => {
               writeStored('local', PAPER_KEY, paper)
               setPaperOpen(false)

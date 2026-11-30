@@ -102,7 +102,7 @@ export default function SuppliesPage() {
             key={supply.id}
             wrap
             to={`/owner/supplies/${supply.id}`}
-            leading={<Boxes aria-hidden="true" className="size-5" />}
+            leading={<Boxes aria-hidden="true" className="icon" />}
             title={supply.name}
             subtitle={
               supply.usedBy.length === 0
@@ -137,7 +137,7 @@ export default function SuppliesPage() {
             <ButtonLink
               to="/owner/restock"
               variant="secondary"
-              leadingIcon={<Truck aria-hidden="true" className="size-5" />}
+              leadingIcon={<Truck aria-hidden="true" className="icon" />}
             >
               Restock
             </ButtonLink>
@@ -145,7 +145,7 @@ export default function SuppliesPage() {
           <Can action="owner">
             <ButtonLink
               to="/owner/supplies/new"
-              leadingIcon={<Plus aria-hidden="true" className="size-5" />}
+              leadingIcon={<Plus aria-hidden="true" className="icon" />}
             >
               Add supply
             </ButtonLink>

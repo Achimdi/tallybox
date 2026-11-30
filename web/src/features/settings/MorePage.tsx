@@ -19,7 +19,7 @@ import { useBranches } from '@/features/branches/api'
 import { useBusinessSettings } from '@/features/business/api'
 import { formatDate } from '@/lib/dates'
 
-const icon = 'size-5'
+const icon = 'icon'
 
 /** The owner's menu for everything that isn't one of the main tabs. */
 export default function MorePage() {

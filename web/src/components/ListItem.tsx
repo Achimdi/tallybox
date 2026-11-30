@@ -32,7 +32,7 @@ export function ListItem({
 }: ListItemProps) {
   const interactive = to !== undefined || onClick !== undefined
   const classes = cn(
-    'flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left',
+    'flex min-h-(--tb-row) w-full items-center gap-3 px-4 py-3 text-left desk:py-2',
     interactive && 'transition-colors duration-150 hover:bg-surface-sunken active:bg-line',
     className,
   )
@@ -58,7 +58,7 @@ export function ListItem({
       </span>
       {trailing ? <span className="flex shrink-0 items-center gap-2">{trailing}</span> : null}
       {interactive ? (
-        <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-ink-subtle" />
+        <ChevronRight aria-hidden="true" className="icon shrink-0 text-ink-subtle" />
       ) : null}
     </>
   )

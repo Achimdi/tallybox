@@ -95,7 +95,7 @@ function ResetPassword({ member }: { member: StaffMember }) {
           loading={reset.isPending}
           loadingLabel="Saving…"
           disabled={!online}
-          leadingIcon={<KeyRound aria-hidden="true" className="size-5" />}
+          leadingIcon={<KeyRound aria-hidden="true" className="icon" />}
         >
           Set new password
         </Button>
@@ -225,9 +225,9 @@ export default function StaffDetailPage() {
           disabled={!online}
           leadingIcon={
             member.active ? (
-              <UserX aria-hidden="true" className="size-5" />
+              <UserX aria-hidden="true" className="icon" />
             ) : (
-              <UserCheck aria-hidden="true" className="size-5" />
+              <UserCheck aria-hidden="true" className="icon" />
             )
           }
         >

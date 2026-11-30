@@ -82,7 +82,7 @@ export default function OwnerItemsPage() {
           <ButtonLink
             to="/owner/supplies"
             variant="secondary"
-            leadingIcon={<Boxes aria-hidden="true" className="size-5" />}
+            leadingIcon={<Boxes aria-hidden="true" className="icon" />}
           >
             Supplies
           </ButtonLink>
@@ -90,7 +90,7 @@ export default function OwnerItemsPage() {
             <ButtonLink
               to="/owner/restock"
               variant="secondary"
-              leadingIcon={<Truck aria-hidden="true" className="size-5" />}
+              leadingIcon={<Truck aria-hidden="true" className="icon" />}
             >
               Restock
             </ButtonLink>
@@ -98,7 +98,7 @@ export default function OwnerItemsPage() {
           <Can action="owner">
             <ButtonLink
               to="/owner/items/new"
-              leadingIcon={<PackagePlus aria-hidden="true" className="size-5" />}
+              leadingIcon={<PackagePlus aria-hidden="true" className="icon" />}
             >
               Add item
             </ButtonLink>
@@ -128,7 +128,7 @@ export default function OwnerItemsPage() {
             <ButtonLink
               to="/owner/items/categories"
               variant="ghost"
-              leadingIcon={<Tags aria-hidden="true" className="size-5" />}
+              leadingIcon={<Tags aria-hidden="true" className="icon" />}
             >
               Rename or remove categories
             </ButtonLink>

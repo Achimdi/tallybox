@@ -110,7 +110,7 @@ function OrdersTab() {
             <ListItem
               key={order.id}
               to={`/owner/orders/${order.id}`}
-              leading={<ReceiptText aria-hidden="true" className="size-5" />}
+              leading={<ReceiptText aria-hidden="true" className="icon" />}
               title={`${formatOrderNumber(order.orderNumber)} · ${(range.from === range.to ? formatTime : formatDateTime)(new Date(order.createdAt), timezone)}`}
               subtitle={[
                 choice.multi && !choice.viewBranch ? branchNameOf(choice, order.branchId) : null,

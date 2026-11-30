@@ -220,7 +220,7 @@ export default function AdminBusinessDetailPage() {
               setExtendOpen(true)
             }}
             disabled={!online}
-            leadingIcon={<CalendarPlus aria-hidden="true" className="size-5" />}
+            leadingIcon={<CalendarPlus aria-hidden="true" className="icon" />}
           >
             Extend access
           </Button>
@@ -282,7 +282,7 @@ export default function AdminBusinessDetailPage() {
               <Button
                 variant="secondary"
                 onClick={() => void copyLink(resetLink.data.url)}
-                leadingIcon={<Copy aria-hidden="true" className="size-5" />}
+                leadingIcon={<Copy aria-hidden="true" className="icon" />}
               >
                 Copy link
               </Button>
@@ -294,7 +294,7 @@ export default function AdminBusinessDetailPage() {
                 rel="noopener noreferrer"
                 className={cn(buttonClasses({ variant: 'secondary' }), 'hover:bg-surface-sunken')}
               >
-                <MessageCircle aria-hidden="true" className="size-5" />
+                <MessageCircle aria-hidden="true" className="icon" />
                 <span>Share on WhatsApp</span>
               </a>
             </div>
@@ -306,7 +306,7 @@ export default function AdminBusinessDetailPage() {
               onClick={() => resetLink.mutate(data.id)}
               loading={resetLink.isPending}
               disabled={!online || !data.ownerEmail}
-              leadingIcon={<KeyRound aria-hidden="true" className="size-5" />}
+              leadingIcon={<KeyRound aria-hidden="true" className="icon" />}
             >
               Create reset link
             </Button>

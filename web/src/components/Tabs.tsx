@@ -1,6 +1,7 @@
 import { Tabs as RadixTabs } from 'radix-ui'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/cn'
+import { SEGMENT_COUNT, SEGMENT_TRACK, segmentItem } from './segment-styles'
 
 export interface TabDefinition<Value extends string> {
   value: Value
@@ -35,25 +36,18 @@ export function Tabs<Value extends string>({
       onValueChange={(next) => onChange(next as Value)}
       className={cn('flex flex-col gap-4', className)}
     >
-      <RadixTabs.List
-        aria-label={label}
-        className="flex gap-1 rounded-control border border-line bg-surface-sunken p-1"
-      >
+      <RadixTabs.List aria-label={label} className={SEGMENT_TRACK}>
         {tabs.map((tab) => (
           <RadixTabs.Trigger
             key={tab.value}
             value={tab.value}
-            className={cn(
-              'flex min-h-12 flex-1 items-center justify-center gap-2 rounded-[0.6rem] px-3 text-label text-ink-muted transition-colors duration-150',
-              'hover:text-ink data-[state=active]:bg-surface-raised data-[state=active]:font-semibold data-[state=active]:text-ink data-[state=active]:shadow-soft',
+            className={segmentItem(
+              false,
+              'data-[state=active]:border-line data-[state=active]:bg-surface-raised data-[state=active]:font-semibold data-[state=active]:text-ink',
             )}
           >
             {tab.label}
-            {tab.count !== undefined ? (
-              <span className="rounded-full bg-line px-1.5 text-caption font-semibold text-ink tabular-nums">
-                {tab.count}
-              </span>
-            ) : null}
+            {tab.count !== undefined ? <span className={SEGMENT_COUNT}>{tab.count}</span> : null}
           </RadixTabs.Trigger>
         ))}
       </RadixTabs.List>

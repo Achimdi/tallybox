@@ -141,7 +141,7 @@ export default function SupplyDetailPage() {
           <ButtonLink
             to={`/owner/supplies/${supply.id}/edit`}
             variant="secondary"
-            leadingIcon={<Pencil aria-hidden="true" className="size-5" />}
+            leadingIcon={<Pencil aria-hidden="true" className="icon" />}
           >
             Edit
           </ButtonLink>
@@ -150,7 +150,7 @@ export default function SupplyDetailPage() {
           <ButtonLink
             to={`/owner/restock?supply=${supply.id}`}
             variant="secondary"
-            leadingIcon={<Truck aria-hidden="true" className="size-5" />}
+            leadingIcon={<Truck aria-hidden="true" className="icon" />}
           >
             Restock
           </ButtonLink>
@@ -160,7 +160,7 @@ export default function SupplyDetailPage() {
           <ButtonLink
             to={`/owner/supplies/${supply.id}/adjust`}
             variant="secondary"
-            leadingIcon={<Scale aria-hidden="true" className="size-5" />}
+            leadingIcon={<Scale aria-hidden="true" className="icon" />}
           >
             Adjust
           </ButtonLink>
@@ -173,9 +173,9 @@ export default function SupplyDetailPage() {
             loading={setArchived.isPending && !confirming}
             leadingIcon={
               supply.active ? (
-                <Archive aria-hidden="true" className="size-5" />
+                <Archive aria-hidden="true" className="icon" />
               ) : (
-                <RotateCcw aria-hidden="true" className="size-5" />
+                <RotateCcw aria-hidden="true" className="icon" />
               )
             }
           >

@@ -43,7 +43,7 @@ export function SelectField({
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
           className={cn(
-            'min-h-12 w-full appearance-none rounded-control border bg-surface-raised pr-10 pl-4 text-ink',
+            'min-h-(--tb-control) w-full appearance-none rounded-control border bg-surface-raised pr-10 pl-4 text-ink desk:pr-9 desk:pl-3',
             error ? 'border-2 border-error' : 'border-line-control hover:border-ink-muted',
           )}
           {...rest}
@@ -56,7 +56,7 @@ export function SelectField({
         </select>
         <ChevronDown
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 right-3 size-5 -translate-y-1/2 text-ink-muted"
+          className="pointer-events-none absolute top-1/2 right-3 icon -translate-y-1/2 text-ink-muted desk:right-2.5"
         />
       </div>
       {hint ? (

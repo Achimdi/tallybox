@@ -44,7 +44,7 @@ export function ResetDemoData() {
       <Button
         variant="secondary"
         onClick={() => setOpen(true)}
-        leadingIcon={<RotateCcw aria-hidden="true" className="size-5" />}
+        leadingIcon={<RotateCcw aria-hidden="true" className="icon" />}
       >
         Reset demo data
       </Button>

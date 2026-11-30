@@ -13,7 +13,7 @@ export function OfflineBanner() {
     <div role="status" aria-live="polite" className="no-print sticky top-0 z-40">
       {online ? null : (
         <div className="flex items-center justify-center gap-2 bg-grey-900 px-4 py-2.5 text-label text-white">
-          <WifiOff aria-hidden="true" className="size-4 shrink-0" />
+          <WifiOff aria-hidden="true" className="icon-sm shrink-0" />
           <span>
             You&apos;re offline. You can keep selling: sales are kept on this phone and sent when
             you reconnect. Other changes wait until then.

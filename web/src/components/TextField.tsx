@@ -51,10 +51,10 @@ export function TextField({
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
           className={cn(
-            'min-h-12 w-full rounded-control border bg-surface-raised px-4 text-ink placeholder:text-ink-subtle',
+            'min-h-(--tb-control) w-full rounded-control border bg-surface-raised px-4 text-ink placeholder:text-ink-subtle desk:px-3',
             'transition-colors duration-150 disabled:bg-surface-sunken disabled:text-ink-muted',
             error ? 'border-2 border-error' : 'border-line-control hover:border-ink-muted',
-            trailing ? 'pr-14' : undefined,
+            trailing ? 'pr-14 desk:pr-11' : undefined,
           )}
           {...rest}
         />
@@ -78,7 +78,7 @@ export function TextField({
       >
         {error ? (
           <>
-            <CircleExclamationPoint aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <CircleExclamationPoint aria-hidden="true" className="mt-0.5 icon-sm shrink-0" />
             <span>{error}</span>
           </>
         ) : null}

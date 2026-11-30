@@ -59,7 +59,7 @@ export default function MyOrdersPage() {
           <ListItem
             key={order.id}
             to={`${base}/orders/${order.id}`}
-            leading={<ReceiptText aria-hidden="true" className="size-5" />}
+            leading={<ReceiptText aria-hidden="true" className="icon" />}
             title={`${formatOrderNumber(order.orderNumber)} · ${formatTime(new Date(order.createdAt), timezone)}`}
             subtitle={[
               itemCount(order.lines),

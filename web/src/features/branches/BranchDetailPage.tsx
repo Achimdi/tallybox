@@ -188,21 +188,21 @@ export default function BranchDetailPage() {
         <Button
           variant="secondary"
           onClick={() => openWith('/owner/dashboard')}
-          leadingIcon={<LayoutDashboard aria-hidden="true" className="size-5" />}
+          leadingIcon={<LayoutDashboard aria-hidden="true" className="icon" />}
         >
           Dashboard
         </Button>
         <Button
           variant="secondary"
           onClick={() => openWith('/owner/items')}
-          leadingIcon={<Package aria-hidden="true" className="size-5" />}
+          leadingIcon={<Package aria-hidden="true" className="icon" />}
         >
           Stock
         </Button>
         <Button
           variant="secondary"
           onClick={() => openWith('/owner/orders')}
-          leadingIcon={<ReceiptText aria-hidden="true" className="size-5" />}
+          leadingIcon={<ReceiptText aria-hidden="true" className="icon" />}
         >
           Orders
         </Button>
@@ -214,7 +214,7 @@ export default function BranchDetailPage() {
           <ButtonLink
             to={`/owner/branches/${branch.id}/edit`}
             variant="secondary"
-            leadingIcon={<Pencil aria-hidden="true" className="size-5" />}
+            leadingIcon={<Pencil aria-hidden="true" className="icon" />}
           >
             Edit details
           </ButtonLink>
@@ -223,7 +223,7 @@ export default function BranchDetailPage() {
               variant="secondary"
               onClick={() => setConfirm('main')}
               disabled={!online}
-              leadingIcon={<Star aria-hidden="true" className="size-5" />}
+              leadingIcon={<Star aria-hidden="true" className="icon" />}
             >
               Make main branch
             </Button>
@@ -237,9 +237,9 @@ export default function BranchDetailPage() {
               disabled={!online}
               leadingIcon={
                 branch.active ? (
-                  <DoorClosed aria-hidden="true" className="size-5" />
+                  <DoorClosed aria-hidden="true" className="icon" />
                 ) : (
-                  <DoorOpen aria-hidden="true" className="size-5" />
+                  <DoorOpen aria-hidden="true" className="icon" />
                 )
               }
             >

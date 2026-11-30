@@ -173,7 +173,7 @@ export default function NewOrderPage() {
             <Button
               variant="secondary"
               onClick={() => setHeldOpen(true)}
-              leadingIcon={<CirclePause aria-hidden="true" className="size-5 text-info" />}
+              leadingIcon={<CirclePause aria-hidden="true" className="icon text-info" />}
             >
               Held orders
               <span className="ml-1 rounded-full bg-surface-sunken px-2 text-label text-ink tabular-nums">

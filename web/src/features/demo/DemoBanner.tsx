@@ -10,7 +10,7 @@ export function DemoBanner() {
   if (api.source !== 'mock') return null
   return (
     <div className="no-print flex items-center justify-center gap-2 bg-amber-100 px-4 py-1.5 text-caption font-semibold text-amber-900">
-      <FlaskConical aria-hidden="true" className="size-4 shrink-0" />
+      <FlaskConical aria-hidden="true" className="icon-sm shrink-0" />
       <span>Demo mode: data stays in this browser</span>
     </div>
   )

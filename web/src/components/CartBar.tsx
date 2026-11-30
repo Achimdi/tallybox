@@ -24,13 +24,13 @@ export function CartBar({ itemCount, total, currency, onOpen, className }: CartB
         className,
       )}
     >
-      <ShoppingCart aria-hidden="true" className="size-5 shrink-0" />
+      <ShoppingCart aria-hidden="true" className="icon shrink-0" />
       <span className="text-body font-semibold tabular-nums">
         {itemCount} {itemCount === 1 ? 'item' : 'items'}
       </span>
       <span className="ml-auto flex items-center gap-1">
         <Money minor={total} currency={currency} className="text-body-lg font-bold" />
-        <ChevronRight aria-hidden="true" className="size-5" />
+        <ChevronRight aria-hidden="true" className="icon" />
       </span>
       <span className="sr-only">View cart</span>
     </button>

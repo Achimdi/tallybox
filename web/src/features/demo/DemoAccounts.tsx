@@ -25,7 +25,7 @@ export function DemoAccounts({ portal, onUse }: DemoAccountsProps) {
     >
       <div className="flex flex-col">
         <p id="demo-accounts-title" className="flex items-center gap-2 text-label text-ink">
-          <KeyRound aria-hidden="true" className="size-4" />
+          <KeyRound aria-hidden="true" className="icon-sm" />
           Demo accounts
         </p>
         <p className="text-label font-normal text-ink-muted">

@@ -146,7 +146,7 @@ export default function CategoriesPage() {
                 disabled={!online}
                 onClick={() => open('rename', category)}
                 aria-label={`Rename ${category.name}`}
-                leadingIcon={<Pencil aria-hidden="true" className="size-5" />}
+                leadingIcon={<Pencil aria-hidden="true" className="icon" />}
               >
                 Rename
               </Button>
@@ -155,7 +155,7 @@ export default function CategoriesPage() {
                 disabled={!online}
                 onClick={() => open('remove', category)}
                 aria-label={`Remove ${category.name}`}
-                leadingIcon={<Trash2 aria-hidden="true" className="size-5" />}
+                leadingIcon={<Trash2 aria-hidden="true" className="icon" />}
               >
                 Remove
               </Button>

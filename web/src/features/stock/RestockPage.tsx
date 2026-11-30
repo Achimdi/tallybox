@@ -218,7 +218,7 @@ export default function RestockPage() {
                         onClick={() =>
                           setLines((current) => current.filter((entry) => entry.key !== line.key))
                         }
-                        leadingIcon={<Trash2 aria-hidden="true" className="size-5" />}
+                        leadingIcon={<Trash2 aria-hidden="true" className="icon" />}
                       >
                         Remove
                       </Button>
@@ -250,7 +250,7 @@ export default function RestockPage() {
           <Button
             variant="secondary"
             onClick={() => setPickerOpen(true)}
-            leadingIcon={<Plus aria-hidden="true" className="size-5" />}
+            leadingIcon={<Plus aria-hidden="true" className="icon" />}
           >
             Add item
           </Button>

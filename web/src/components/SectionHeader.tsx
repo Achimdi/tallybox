@@ -10,7 +10,7 @@ interface SectionHeaderProps {
 
 export function SectionHeader({ title, action, className }: SectionHeaderProps) {
   return (
-    <div className={cn('flex min-h-10 items-center justify-between gap-3', className)}>
+    <div className={cn('flex min-h-10 items-center justify-between gap-3 desk:min-h-8', className)}>
       <h2 className="text-title text-ink">{title}</h2>
       {action}
     </div>

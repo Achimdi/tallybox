@@ -36,7 +36,10 @@ function StateShell({
   return (
     <div
       role={role}
-      className={cn('flex flex-col items-center gap-3 px-6 py-12 text-center', className)}
+      className={cn(
+        'flex flex-col items-center gap-3 px-6 py-12 text-center desk:py-10',
+        className,
+      )}
     >
       {icon}
       <Heading className="text-title text-ink">{title}</Heading>
@@ -111,7 +114,7 @@ export function ErrorState({
           <Button
             variant="secondary"
             onClick={onRetry}
-            leadingIcon={<RefreshCw aria-hidden="true" className="size-5" />}
+            leadingIcon={<RefreshCw aria-hidden="true" className="icon" />}
           >
             Try again
           </Button>

@@ -183,7 +183,7 @@ export default function LandingPage() {
 
   return (
     <ContactProvider>
-      <div className="flex min-h-dvh flex-col bg-surface">
+      <div className="tb-roomy flex min-h-dvh flex-col bg-surface">
         <a
           href="#main"
           className="sr-only z-50 rounded-control bg-primary px-4 py-3 text-on-primary focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
