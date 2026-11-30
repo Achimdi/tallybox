@@ -88,3 +88,16 @@ export function matchesSearch(name: string, search: string): boolean {
   const needle = search.trim().toLowerCase()
   return needle === '' || name.toLowerCase().includes(needle)
 }
+
+/** Owner only: deletes an archived item for good. */
+export function useDeleteItem() {
+  const api = useApi()
+  const refresh = useRefreshStock()
+  return useMutation({
+    mutationFn: (itemId: string) => api.items.delete(itemId),
+    // Refreshed in the background, so the page can leave before its record vanishes.
+    onSettled: () => {
+      void refresh()
+    },
+  })
+}

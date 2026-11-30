@@ -1486,6 +1486,35 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         store.write(db)
       },
 
+      async delete(itemId) {
+        const db = await begin()
+        const { business } = requireMember(db, ['owner'])
+        const item = db.items.find(
+          (candidate) => candidate.id === itemId && candidate.businessId === business.id,
+        )
+        if (!item) fail('not_found')
+        if (item.active) fail('archive_first')
+        // Something sold stays on the books; a held order still needs it.
+        const sold =
+          db.orders.some((order) => order.lines.some((line) => line.itemId === itemId)) ||
+          db.stockMovements.some(
+            (move) =>
+              (move.itemId === itemId || move.sourceItemId === itemId) &&
+              (move.type === 'sale' || move.type === 'void'),
+          )
+        if (sold) fail('has_sales')
+        if (db.heldOrders.some((held) => held.lines.some((line) => line.itemId === itemId))) {
+          fail('in_held_order')
+        }
+        db.stockMovements = db.stockMovements.filter((move) => move.itemId !== itemId)
+        db.stockModeChanges = db.stockModeChanges.filter((change) => change.itemId !== itemId)
+        db.itemSupplies = db.itemSupplies.filter((use) => use.itemId !== itemId)
+        db.branchStock = db.branchStock.filter((row) => row.itemId !== itemId)
+        db.itemCosts = db.itemCosts.filter((cost) => cost.itemId !== itemId)
+        db.items = db.items.filter((candidate) => candidate.id !== itemId)
+        store.write(db)
+      },
+
       async stockModeChanges(itemId) {
         const db = await begin()
         const { business } = requireMember(db, ['owner'])
@@ -1633,6 +1662,30 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         if (!supply) fail('not_found')
         supply.active = true
         supply.updatedAt = now().toISOString()
+        store.write(db)
+      },
+
+      async delete(supplyId) {
+        const db = await begin()
+        const { business } = requireMember(db, ['owner'])
+        const supply = db.supplies.find(
+          (candidate) => candidate.id === supplyId && candidate.businessId === business.id,
+        )
+        if (!supply) fail('not_found')
+        if (supply.active) fail('archive_first')
+        // Any item that still uses it, archived or not, keeps it.
+        if (db.itemSupplies.some((use) => use.supplyId === supplyId)) fail('supply_in_use')
+        if (
+          db.stockMovements.some(
+            (move) => move.supplyId === supplyId && (move.type === 'sale' || move.type === 'void'),
+          )
+        ) {
+          fail('has_sales')
+        }
+        db.stockMovements = db.stockMovements.filter((move) => move.supplyId !== supplyId)
+        db.branchStock = db.branchStock.filter((row) => row.supplyId !== supplyId)
+        db.supplyCosts = db.supplyCosts.filter((cost) => cost.supplyId !== supplyId)
+        db.supplies = db.supplies.filter((candidate) => candidate.id !== supplyId)
         store.write(db)
       },
     },

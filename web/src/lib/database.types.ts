@@ -1247,6 +1247,8 @@ export type Database = {
         }
         Returns: string
       }
+      delete_item: { Args: { p_item_id: string }; Returns: undefined }
+      delete_supply: { Args: { p_supply_id: string }; Returns: undefined }
       discard_held_order: {
         Args: { p_held_order_id: string }
         Returns: undefined

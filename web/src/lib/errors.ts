@@ -148,6 +148,18 @@ const USER_MESSAGES = {
     title: 'Not enough stock',
     description: 'Lower the quantity or remove the item, then try again.',
   },
+  archive_first: {
+    title: 'Archive it first',
+    description: 'Only archived items and supplies can be deleted.',
+  },
+  has_sales: {
+    title: "It has been sold, so it can't be deleted",
+    description: 'Its sales stay in your records. Keep it archived instead: it stays hidden.',
+  },
+  in_held_order: {
+    title: 'A held order still has this item',
+    description: 'Remove it from the held order, or discard the hold, then delete it.',
+  },
   branch_inactive: {
     title: 'This branch is closed',
     description: 'Choose an open branch, or ask the owner to open this one again.',

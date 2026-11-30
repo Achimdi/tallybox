@@ -15,6 +15,7 @@ import type {
 import {
   callRpc,
   fromReadError,
+  isUuid,
   isoTime,
   pageRange,
   readQuery,
@@ -291,6 +292,12 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
       await rpc('restore_item', { p_item_id: itemId }, z.unknown())
     },
 
+    async delete(itemId) {
+      await requireRole(['owner'])
+      if (!isUuid(itemId)) throw new AppError('not_found')
+      await rpc('delete_item', { p_item_id: itemId }, z.unknown())
+    },
+
     async stockModeChanges(itemId) {
       await requireRole(['owner'])
       const [rows, supplies] = await Promise.all([
@@ -366,6 +373,12 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
 
     async restore(supplyId) {
       await rpc('restore_supply', { p_supply_id: supplyId }, z.unknown())
+    },
+
+    async delete(supplyId) {
+      await requireRole(['owner'])
+      if (!isUuid(supplyId)) throw new AppError('not_found')
+      await rpc('delete_supply', { p_supply_id: supplyId }, z.unknown())
     },
   }
 

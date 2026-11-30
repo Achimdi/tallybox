@@ -329,3 +329,44 @@ describe('stock ledger', () => {
     await waitFor(() => expect(screen.queryAllByText(/ · Sale$/)).toHaveLength(0))
   })
 })
+
+describe('deleting archived items', () => {
+  it('deletes an archived item added by mistake, after asking', async () => {
+    const test = await signedInTestApi('owner')
+    const typo = await test.api.items.upsert({
+      itemId: crypto.randomUUID(),
+      name: 'Paracetmol typo',
+      category: '',
+      unit: '',
+      price: 10000,
+      costPrice: null,
+      lowStockLevel: null,
+      openingQuantity: 3,
+      tracksOwnStock: true,
+      supplies: [],
+    })
+    await test.api.items.archive(typo.id)
+    const { router } = renderApp({ path: `/owner/items/${typo.id}`, api: test.api })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete item' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText(/can't be undone/)).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/owner/items'))
+    expect((await test.api.items.list()).some((item) => item.id === typo.id)).toBe(false)
+  })
+
+  it('says why something sold cannot be deleted', async () => {
+    const test = await signedInTestApi('owner')
+    const sold = await itemNamed(test.api, 'Bar soap')
+    await test.api.items.archive(sold.id)
+    renderApp({ path: `/owner/items/${sold.id}`, api: test.api })
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete item' }))
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+    )
+    expect(await screen.findByText("It has been sold, so it can't be deleted")).toBeInTheDocument()
+    expect((await test.api.items.list()).some((item) => item.id === sold.id)).toBe(true)
+  })
+})

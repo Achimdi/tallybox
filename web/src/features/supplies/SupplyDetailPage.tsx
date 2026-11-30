@@ -18,7 +18,8 @@ import { useMovements } from '@/features/stock/api'
 import { MovementList } from '@/features/stock/MovementList'
 import { AppError, toAppError, userMessage } from '@/lib/errors'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
-import { useSetSupplyArchived, useSupplies, useSupplyCosts } from './api'
+import { useDeleteSupply, useSetSupplyArchived, useSupplies, useSupplyCosts } from './api'
+import { DeleteForGood } from '@/features/items/DeleteForGood'
 import { SupplyStock } from './SuppliesPage'
 import { BranchPicker } from '@/features/branches/BranchPicker'
 import { useBranchChoice } from '@/features/branches/selection'
@@ -49,6 +50,7 @@ export default function SupplyDetailPage() {
     { enabled: !choice.loading && can('view_stock') },
   )
   const setArchived = useSetSupplyArchived()
+  const deleteSupply = useDeleteSupply()
   const [confirming, setConfirming] = useState(false)
 
   if (supplies.isPending) {
@@ -202,6 +204,16 @@ export default function SupplyDetailPage() {
           </ListGroup>
         )}
       </section>
+
+      {can('owner') && !supply.active ? (
+        <DeleteForGood
+          kind="supply"
+          name={supply.name}
+          home="/owner/supplies"
+          remove={() => deleteSupply.mutateAsync(supply.id)}
+          busy={deleteSupply.isPending}
+        />
+      ) : null}
 
       {can('view_stock') ? (
         <section className="flex flex-col gap-3">

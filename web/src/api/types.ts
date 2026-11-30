@@ -263,6 +263,12 @@ export interface ItemsApi {
   restore(itemId: string): Promise<void>
   /** Owner only. Every change to how the item counts stock, newest first. */
   stockModeChanges(itemId: string): Promise<StockModeChange[]>
+  /**
+   * Owner only: deletes an archived item for good (added by mistake), with its
+   * stock, cost and stock entries. Refused with archive_first while on sale,
+   * has_sales once it was ever sold, and in_held_order while a hold has it.
+   */
+  delete(itemId: string): Promise<void>
 }
 
 // ---------------------------------------------------------------------------
@@ -310,6 +316,12 @@ export interface SuppliesApi {
   /** Owner only. Refused with supply_in_use while an item on sale uses it. */
   archive(supplyId: string): Promise<void>
   restore(supplyId: string): Promise<void>
+  /**
+   * Owner only: deletes an archived supply for good. Refused with
+   * archive_first, supply_in_use while any item (archived too) uses it, and
+   * has_sales once a sale ever used it.
+   */
+  delete(supplyId: string): Promise<void>
 }
 
 // ---------------------------------------------------------------------------

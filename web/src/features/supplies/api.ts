@@ -50,3 +50,16 @@ export function useSetSupplyArchived() {
     onSettled: refresh,
   })
 }
+
+/** Owner only: deletes an archived supply for good. */
+export function useDeleteSupply() {
+  const api = useApi()
+  const refresh = useRefreshStock()
+  return useMutation({
+    mutationFn: (supplyId: string) => api.supplies.delete(supplyId),
+    // Refreshed in the background, so the page can leave before its record vanishes.
+    onSettled: () => {
+      void refresh()
+    },
+  })
+}

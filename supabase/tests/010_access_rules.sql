@@ -118,7 +118,10 @@ select bag_eq(
     'admin_set_branch_limits',
     -- Staff roles and branches (owner)
     'set_staff_role',
-    'set_staff_branches'
+    'set_staff_branches',
+    -- Deleting archived items and supplies (owner)
+    'delete_item',
+    'delete_supply'
   ],
   'signed-in users can run only the functions meant for them'
 );

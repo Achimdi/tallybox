@@ -101,6 +101,7 @@ function notConfigured(): TallyboxApi {
       archive: notYet,
       restore: notYet,
       stockModeChanges: notYet,
+      delete: notYet,
     },
     orders: {
       create: notYet,
@@ -112,7 +113,14 @@ function notConfigured(): TallyboxApi {
     },
     held: { list: notYet, save: notYet, discard: notYet },
     stock: { restock: notYet, adjust: notYet, movements: notYet },
-    supplies: { list: notYet, costs: notYet, upsert: notYet, archive: notYet, restore: notYet },
+    supplies: {
+      list: notYet,
+      costs: notYet,
+      upsert: notYet,
+      archive: notYet,
+      restore: notYet,
+      delete: notYet,
+    },
     reports: { dashboard: notYet, summary: notYet, exportOrders: notYet },
     business: { get: notYet, update: notYet },
     admin: {

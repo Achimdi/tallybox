@@ -625,5 +625,53 @@ export function describeSuppliesContract(
         )
       },
     )
+
+    it('deletes an archived item added by mistake, but never one that was sold or held', async () => {
+      const typo = await owner.items.upsert(
+        newItem({ tracksOwnStock: true, openingQuantity: 5, costPrice: 4000 }),
+      )
+      expect(await codeOf(owner.items.delete(typo.id))).toBe('archive_first')
+      await owner.items.archive(typo.id)
+      expect(await codeOf(staff.items.delete(typo.id))).toBe('permission_denied')
+      await owner.items.delete(typo.id)
+      expect((await owner.items.list()).some((item) => item.id === typo.id)).toBe(false)
+      expect((await owner.stock.movements({ itemId: typo.id })).total).toBe(0)
+      expect(await codeOf(owner.items.delete(typo.id))).toBe('not_found')
+
+      const sold = await owner.items.upsert(newItem({ tracksOwnStock: true, openingQuantity: 5 }))
+      await sell(staff, [{ itemId: sold.id, quantity: 1 }])
+      await owner.items.archive(sold.id)
+      expect(await codeOf(owner.items.delete(sold.id))).toBe('has_sales')
+
+      const held = await owner.items.upsert(newItem({ tracksOwnStock: true, openingQuantity: 5 }))
+      const hold = await staff.held.save({
+        lines: [{ itemId: held.id, quantity: 1 }],
+        customerName: '',
+        customerPhone: '',
+        note: '',
+      })
+      await owner.items.archive(held.id)
+      expect(await codeOf(owner.items.delete(held.id))).toBe('in_held_order')
+      await staff.held.discard(hold.id)
+      await owner.items.delete(held.id)
+    })
+
+    it('deletes an archived supply that no item uses and no sale used', async () => {
+      const spare = await owner.supplies.upsert(newSupply({ openingQuantity: 12 }))
+      expect(await codeOf(owner.supplies.delete(spare.id))).toBe('archive_first')
+      await owner.supplies.archive(spare.id)
+      await owner.supplies.delete(spare.id)
+      expect((await owner.supplies.list()).some((supply) => supply.id === spare.id)).toBe(false)
+      expect((await owner.stock.movements({ supplyId: spare.id })).total).toBe(0)
+
+      // Still used by an item (even an archived one): it stays.
+      const bottle = await owner.supplies.upsert(newSupply())
+      const drink = await owner.items.upsert(
+        newItem({ supplies: [{ supplyId: bottle.id, unitsPerSale: 1 }] }),
+      )
+      await owner.items.archive(drink.id)
+      await owner.supplies.archive(bottle.id)
+      expect(await codeOf(owner.supplies.delete(bottle.id))).toBe('supply_in_use')
+    })
   })
 }

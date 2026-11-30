@@ -21,7 +21,14 @@ import { useSupplies } from '@/features/supplies/api'
 import { formatDateTime } from '@/lib/dates'
 import { AppError } from '@/lib/errors'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
-import { useItemCosts, useItems, useSetItemArchived, useStockModeChanges } from './api'
+import {
+  useDeleteItem,
+  useItemCosts,
+  useItems,
+  useSetItemArchived,
+  useStockModeChanges,
+} from './api'
+import { DeleteForGood } from './DeleteForGood'
 import { StockLabel } from './StockLabel'
 import { BranchPicker } from '@/features/branches/BranchPicker'
 import { useBranchChoice } from '@/features/branches/selection'
@@ -83,6 +90,7 @@ export default function ItemDetailPage() {
   )
   const modeChanges = useStockModeChanges(itemId, { enabled: can('owner') })
   const setArchived = useSetItemArchived()
+  const deleteItem = useDeleteItem()
   const [confirming, setConfirming] = useState(false)
 
   if (items.isPending) {
@@ -278,6 +286,16 @@ export default function ItemDetailPage() {
       ) : null}
 
       {can('owner') ? <ModeChanges changes={modeChanges.data ?? []} /> : null}
+
+      {can('owner') && !item.active ? (
+        <DeleteForGood
+          kind="item"
+          name={item.name}
+          home="/owner/items"
+          remove={() => deleteItem.mutateAsync(item.id)}
+          busy={deleteItem.isPending}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={confirming}
