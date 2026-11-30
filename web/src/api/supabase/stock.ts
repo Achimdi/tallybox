@@ -122,11 +122,15 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
       read(
         client
           .from('items')
-          .select('id, name, category, unit, price, tracks_own_stock, low_stock_level, active'),
+          .select('id, name, category, unit, price, tracks_own_stock, low_stock_level, active')
+          .is('removed_at', null),
         z.array(itemRow),
       ),
       read(
-        client.from('supplies').select('id, name, unit, low_stock_level, active'),
+        client
+          .from('supplies')
+          .select('id, name, unit, low_stock_level, active')
+          .is('removed_at', null),
         z.array(supplyRow),
       ),
       read(
@@ -295,7 +299,18 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
     async delete(itemId) {
       await requireRole(['owner'])
       if (!isUuid(itemId)) throw new AppError('not_found')
-      await rpc('delete_item', { p_item_id: itemId }, z.unknown())
+      const outcome = await rpc(
+        'delete_item',
+        { p_item_id: itemId },
+        z.enum(['deleted', 'removed']),
+      )
+      return { outcome }
+    },
+
+    async renameCategory({ from, to }) {
+      await requireRole(['owner'])
+      const changed = await rpc('rename_category', { p_from: from, p_to: to }, z.number())
+      return { changed }
     },
 
     async stockModeChanges(itemId) {
@@ -378,7 +393,12 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
     async delete(supplyId) {
       await requireRole(['owner'])
       if (!isUuid(supplyId)) throw new AppError('not_found')
-      await rpc('delete_supply', { p_supply_id: supplyId }, z.unknown())
+      const outcome = await rpc(
+        'delete_supply',
+        { p_supply_id: supplyId },
+        z.enum(['deleted', 'removed']),
+      )
+      return { outcome }
     },
   }
 

@@ -102,6 +102,7 @@ function notConfigured(): TallyboxApi {
       restore: notYet,
       stockModeChanges: notYet,
       delete: notYet,
+      renameCategory: notYet,
     },
     orders: {
       create: notYet,

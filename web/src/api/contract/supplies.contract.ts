@@ -626,22 +626,36 @@ export function describeSuppliesContract(
       },
     )
 
-    it('deletes an archived item added by mistake, but never one that was sold or held', async () => {
+    it('deletes an archived item: all of it if never sold, only from the lists if it was', async () => {
       const typo = await owner.items.upsert(
         newItem({ tracksOwnStock: true, openingQuantity: 5, costPrice: 4000 }),
       )
       expect(await codeOf(owner.items.delete(typo.id))).toBe('archive_first')
       await owner.items.archive(typo.id)
       expect(await codeOf(staff.items.delete(typo.id))).toBe('permission_denied')
-      await owner.items.delete(typo.id)
+      expect(await owner.items.delete(typo.id)).toEqual({ outcome: 'deleted' })
       expect((await owner.items.list()).some((item) => item.id === typo.id)).toBe(false)
       expect((await owner.stock.movements({ itemId: typo.id })).total).toBe(0)
       expect(await codeOf(owner.items.delete(typo.id))).toBe('not_found')
 
+      // Sold: it leaves the lists for good, its sale stays, and its stock goes to 0.
       const sold = await owner.items.upsert(newItem({ tracksOwnStock: true, openingQuantity: 5 }))
-      await sell(staff, [{ itemId: sold.id, quantity: 1 }])
+      const order = await sell(staff, [{ itemId: sold.id, quantity: 1 }])
       await owner.items.archive(sold.id)
-      expect(await codeOf(owner.items.delete(sold.id))).toBe('has_sales')
+      expect(await owner.items.delete(sold.id)).toEqual({ outcome: 'removed' })
+      expect((await owner.items.list()).some((item) => item.id === sold.id)).toBe(false)
+      expect((await owner.orders.get(order.id)).lines[0]?.name).toBe(sold.name)
+      const { rows } = await owner.stock.movements({ itemId: sold.id })
+      expect(rows.find((move) => move.type === 'adjustment')).toMatchObject({
+        delta: -4,
+        reason: 'other',
+        note: 'Deleted from the item list',
+      })
+      expect(await codeOf(owner.items.restore(sold.id))).toBe('not_found')
+      expect(await codeOf(owner.items.upsert({ ...newItem(), itemId: sold.id }))).toBe('not_found')
+      expect(await codeOf(owner.items.delete(sold.id))).toBe('not_found')
+      // Its name is free again.
+      await owner.items.upsert(newItem({ name: sold.name }))
 
       const held = await owner.items.upsert(newItem({ tracksOwnStock: true, openingQuantity: 5 }))
       const hold = await staff.held.save({
@@ -653,25 +667,72 @@ export function describeSuppliesContract(
       await owner.items.archive(held.id)
       expect(await codeOf(owner.items.delete(held.id))).toBe('in_held_order')
       await staff.held.discard(hold.id)
-      await owner.items.delete(held.id)
+      expect(await owner.items.delete(held.id)).toEqual({ outcome: 'deleted' })
     })
 
-    it('deletes an archived supply that no item uses and no sale used', async () => {
+    it('deletes an archived supply once no item uses it', async () => {
       const spare = await owner.supplies.upsert(newSupply({ openingQuantity: 12 }))
       expect(await codeOf(owner.supplies.delete(spare.id))).toBe('archive_first')
       await owner.supplies.archive(spare.id)
-      await owner.supplies.delete(spare.id)
+      expect(await owner.supplies.delete(spare.id)).toEqual({ outcome: 'deleted' })
       expect((await owner.supplies.list()).some((supply) => supply.id === spare.id)).toBe(false)
       expect((await owner.stock.movements({ supplyId: spare.id })).total).toBe(0)
 
       // Still used by an item (even an archived one): it stays.
-      const bottle = await owner.supplies.upsert(newSupply())
+      const bottle = await owner.supplies.upsert(newSupply({ openingQuantity: 10 }))
       const drink = await owner.items.upsert(
         newItem({ supplies: [{ supplyId: bottle.id, unitsPerSale: 1 }] }),
       )
+      await sell(staff, [{ itemId: drink.id, quantity: 1 }])
       await owner.items.archive(drink.id)
       await owner.supplies.archive(bottle.id)
       expect(await codeOf(owner.supplies.delete(bottle.id))).toBe('supply_in_use')
+
+      // Once the drink is deleted, the bottle a sale used goes from the lists too.
+      expect(await owner.items.delete(drink.id)).toEqual({ outcome: 'removed' })
+      expect(await owner.supplies.delete(bottle.id)).toEqual({ outcome: 'removed' })
+      expect((await owner.supplies.list()).some((supply) => supply.id === bottle.id)).toBe(false)
+      const { rows } = await owner.stock.movements({ supplyId: bottle.id })
+      expect(rows.find((move) => move.type === 'adjustment')).toMatchObject({
+        delta: -9,
+        note: 'Deleted from the supply list',
+      })
+      expect(await codeOf(owner.supplies.restore(bottle.id))).toBe('not_found')
+    })
+
+    it('renames, merges and removes categories', async () => {
+      const juices = `Juices ${tag()}`
+      const drinks = `Drinks ${tag()}`
+      const orange = await owner.items.upsert(newItem({ category: juices }))
+      const apple = await owner.items.upsert(newItem({ category: juices }))
+      const cola = await owner.items.upsert(newItem({ category: drinks }))
+      await owner.items.archive(apple.id)
+      const categoryOf = async (itemId: string) => (await itemNow(itemId))?.category
+
+      expect(await codeOf(staff.items.renameCategory({ from: juices, to: drinks }))).toBe(
+        'permission_denied',
+      )
+      // Into an existing category, however it is typed: archived items move too.
+      expect(await owner.items.renameCategory({ from: juices, to: drinks.toUpperCase() })).toEqual({
+        changed: 2,
+      })
+      expect(await categoryOf(orange.id)).toBe(drinks)
+      expect(await categoryOf(apple.id)).toBe(drinks)
+
+      expect(await owner.items.renameCategory({ from: drinks, to: `${drinks} 2` })).toEqual({
+        changed: 3,
+      })
+      expect(await categoryOf(cola.id)).toBe(`${drinks} 2`)
+      expect(await owner.items.renameCategory({ from: `${drinks} 2`, to: '' })).toEqual({
+        changed: 3,
+      })
+      expect(await categoryOf(cola.id)).toBeNull()
+      expect(await codeOf(owner.items.renameCategory({ from: juices, to: 'Food' }))).toBe(
+        'not_found',
+      )
+      expect(await codeOf(owner.items.renameCategory({ from: 'x', to: 'y'.repeat(41) }))).toBe(
+        'validation',
+      )
     })
   })
 }

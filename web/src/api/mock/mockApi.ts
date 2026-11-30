@@ -908,7 +908,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
       const item = db.items.find(
         (candidate) => candidate.id === line.itemId && candidate.businessId === business.id,
       )
-      if (!item) fail('not_found')
+      if (!item || item.removedAt) fail('not_found')
       if (!item.active && !allowArchived) fail('item_archived')
       if (!item.tracksOwnStock) fail('stock_not_counted')
       return { kind: 'item', record: item }
@@ -916,7 +916,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
     const supply = db.supplies.find(
       (candidate) => candidate.id === line.supplyId && candidate.businessId === business.id,
     )
-    if (!supply) fail('not_found')
+    if (!supply || supply.removedAt) fail('not_found')
     if (!supply.active && !allowArchived) fail('item_archived')
     return { kind: 'supply', record: supply }
   }
@@ -1315,7 +1315,10 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         const branch = readableBranch(db, business, user, branchId)
         return db.items
           .filter(
-            (item) => item.businessId === business.id && (item.active || user.role === 'owner'),
+            (item) =>
+              item.businessId === business.id &&
+              !item.removedAt &&
+              (item.active || user.role === 'owner'),
           )
           .map(toItem(db, branch.id))
           .sort((a, b) => a.name.localeCompare(b.name))
@@ -1364,6 +1367,8 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         const sameId = db.items.find((item) => item.id === input.itemId)
         // An id that belongs to another business is refused, never edited.
         if (sameId && sameId.businessId !== business.id) fail('conflict')
+        // A deleted item kept for its past sales can't change.
+        if (sameId?.removedAt) fail('not_found')
         // A new item's opening count only makes sense if it counts its own stock.
         // (When editing, the opening count is ignored anyway.)
         if (!sameId && !input.tracksOwnStock && input.openingQuantity > 0) fail('validation')
@@ -1371,6 +1376,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
           (item) =>
             item.businessId === business.id &&
             item.id !== input.itemId &&
+            !item.removedAt &&
             item.name.toLowerCase() === name.toLowerCase(),
         )
         if (clash) fail('item_name_taken')
@@ -1468,7 +1474,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         const item = db.items.find(
           (candidate) => candidate.id === itemId && candidate.businessId === business.id,
         )
-        if (!item) fail('not_found')
+        if (!item || item.removedAt) fail('not_found')
         item.active = false
         item.updatedAt = now().toISOString()
         store.write(db)
@@ -1480,7 +1486,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         const item = db.items.find(
           (candidate) => candidate.id === itemId && candidate.businessId === business.id,
         )
-        if (!item) fail('not_found')
+        if (!item || item.removedAt) fail('not_found')
         item.active = true
         item.updatedAt = now().toISOString()
         store.write(db)
@@ -1488,13 +1494,15 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
 
       async delete(itemId) {
         const db = await begin()
-        const { business } = requireMember(db, ['owner'])
+        const { user, business } = requireMember(db, ['owner'])
         const item = db.items.find(
           (candidate) => candidate.id === itemId && candidate.businessId === business.id,
         )
-        if (!item) fail('not_found')
+        if (!item || item.removedAt) fail('not_found')
         if (item.active) fail('archive_first')
-        // Something sold stays on the books; a held order still needs it.
+        if (db.heldOrders.some((held) => held.lines.some((line) => line.itemId === itemId))) {
+          fail('in_held_order')
+        }
         const sold =
           db.orders.some((order) => order.lines.some((line) => line.itemId === itemId)) ||
           db.stockMovements.some(
@@ -1502,9 +1510,30 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
               (move.itemId === itemId || move.sourceItemId === itemId) &&
               (move.type === 'sale' || move.type === 'void'),
           )
-        if (sold) fail('has_sales')
-        if (db.heldOrders.some((held) => held.lines.some((line) => line.itemId === itemId))) {
-          fail('in_held_order')
+        if (sold) {
+          // Its sales stay on the books: it only leaves the lists. Stock left goes to 0.
+          for (const row of db.branchStock.filter(
+            (entry) => entry.itemId === itemId && entry.quantity > 0,
+          )) {
+            const branch = db.branches.find((candidate) => candidate.id === row.branchId)!
+            moveStock(
+              db,
+              business,
+              user,
+              branch,
+              { kind: 'item', record: item },
+              'adjustment',
+              -row.quantity,
+              {
+                reason: 'other',
+                note: 'Deleted from the item list',
+              },
+            )
+          }
+          db.itemSupplies = db.itemSupplies.filter((use) => use.itemId !== itemId)
+          item.removedAt = now().toISOString()
+          store.write(db)
+          return { outcome: 'removed' }
         }
         db.stockMovements = db.stockMovements.filter((move) => move.itemId !== itemId)
         db.stockModeChanges = db.stockModeChanges.filter((change) => change.itemId !== itemId)
@@ -1513,6 +1542,29 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         db.itemCosts = db.itemCosts.filter((cost) => cost.itemId !== itemId)
         db.items = db.items.filter((candidate) => candidate.id !== itemId)
         store.write(db)
+        return { outcome: 'deleted' }
+      },
+
+      async renameCategory({ from, to }) {
+        const db = await begin()
+        const { business } = requireMember(db, ['owner'])
+        const old = cleanText(from)
+        let next = cleanText(to)
+        if (!old || (next?.length ?? 0) > STOCK_LIMITS.categoryMax) fail('validation')
+        // Deleted items kept for their past sales keep their category.
+        const mine = db.items.filter((item) => item.businessId === business.id && !item.removedAt)
+        // An existing category of the new name keeps its own spelling.
+        if (next) {
+          const lower = next.toLowerCase()
+          next =
+            mine.find((item) => item.category !== old && item.category?.toLowerCase() === lower)
+              ?.category ?? next
+        }
+        const changing = mine.filter((item) => item.category === old)
+        if (changing.length === 0) fail('not_found')
+        for (const item of changing) item.category = next
+        store.write(db)
+        return { changed: changing.length }
       },
 
       async stockModeChanges(itemId) {
@@ -1545,7 +1597,9 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         return db.supplies
           .filter(
             (supply) =>
-              supply.businessId === business.id && (supply.active || user.role === 'owner'),
+              supply.businessId === business.id &&
+              !supply.removedAt &&
+              (supply.active || user.role === 'owner'),
           )
           .map(toSupply(db, branch.id))
           .sort((a, b) => a.name.localeCompare(b.name))
@@ -1579,10 +1633,12 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         }
         const sameId = db.supplies.find((supply) => supply.id === input.supplyId)
         if (sameId && sameId.businessId !== business.id) fail('conflict')
+        if (sameId?.removedAt) fail('not_found')
         const clash = db.supplies.find(
           (supply) =>
             supply.businessId === business.id &&
             supply.id !== input.supplyId &&
+            !supply.removedAt &&
             supply.name.toLowerCase() === name.toLowerCase(),
         )
         if (clash) fail('supply_name_taken')
@@ -1640,7 +1696,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         const supply = db.supplies.find(
           (candidate) => candidate.id === supplyId && candidate.businessId === business.id,
         )
-        if (!supply) fail('not_found')
+        if (!supply || supply.removedAt) fail('not_found')
         // Archiving a supply that items on sale still use would quietly stop them selling.
         const inUse = db.itemSupplies.some(
           (use) =>
@@ -1659,7 +1715,7 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         const supply = db.supplies.find(
           (candidate) => candidate.id === supplyId && candidate.businessId === business.id,
         )
-        if (!supply) fail('not_found')
+        if (!supply || supply.removedAt) fail('not_found')
         supply.active = true
         supply.updatedAt = now().toISOString()
         store.write(db)
@@ -1667,26 +1723,51 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
 
       async delete(supplyId) {
         const db = await begin()
-        const { business } = requireMember(db, ['owner'])
+        const { user, business } = requireMember(db, ['owner'])
         const supply = db.supplies.find(
           (candidate) => candidate.id === supplyId && candidate.businessId === business.id,
         )
-        if (!supply) fail('not_found')
+        if (!supply || supply.removedAt) fail('not_found')
         if (supply.active) fail('archive_first')
         // Any item that still uses it, archived or not, keeps it.
-        if (db.itemSupplies.some((use) => use.supplyId === supplyId)) fail('supply_in_use')
-        if (
-          db.stockMovements.some(
-            (move) => move.supplyId === supplyId && (move.type === 'sale' || move.type === 'void'),
-          )
-        ) {
-          fail('has_sales')
+        const usedBy = db.itemSupplies.filter((use) => use.supplyId === supplyId)
+        if (usedBy.some((use) => !db.items.find((item) => item.id === use.itemId)?.removedAt)) {
+          fail('supply_in_use')
+        }
+        const used = db.stockMovements.some(
+          (move) => move.supplyId === supplyId && (move.type === 'sale' || move.type === 'void'),
+        )
+        if (used) {
+          for (const row of db.branchStock.filter(
+            (entry) => entry.supplyId === supplyId && entry.quantity > 0,
+          )) {
+            const branch = db.branches.find((candidate) => candidate.id === row.branchId)!
+            moveStock(
+              db,
+              business,
+              user,
+              branch,
+              { kind: 'supply', record: supply },
+              'adjustment',
+              -row.quantity,
+              {
+                reason: 'other',
+                note: 'Deleted from the supply list',
+              },
+            )
+          }
+          db.itemSupplies = db.itemSupplies.filter((use) => use.supplyId !== supplyId)
+          supply.removedAt = now().toISOString()
+          store.write(db)
+          return { outcome: 'removed' }
         }
         db.stockMovements = db.stockMovements.filter((move) => move.supplyId !== supplyId)
+        db.itemSupplies = db.itemSupplies.filter((use) => use.supplyId !== supplyId)
         db.branchStock = db.branchStock.filter((row) => row.supplyId !== supplyId)
         db.supplyCosts = db.supplyCosts.filter((cost) => cost.supplyId !== supplyId)
         db.supplies = db.supplies.filter((candidate) => candidate.id !== supplyId)
         store.write(db)
+        return { outcome: 'deleted' }
       },
     },
 
@@ -1820,8 +1901,10 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         const orders = db.orders.filter(
           (order) => order.businessId === business.id && (!branch || order.branchId === branch.id),
         )
-        const items = db.items.filter((item) => item.businessId === business.id)
-        const supplies = db.supplies.filter((supply) => supply.businessId === business.id)
+        const items = db.items.filter((item) => item.businessId === business.id && !item.removedAt)
+        const supplies = db.supplies.filter(
+          (supply) => supply.businessId === business.id && !supply.removedAt,
+        )
         const lowIds = new Set(
           lowStockItems(items.map((item) => itemAt(db, item, stockBranch.id))).map(
             (item) => item.id,
@@ -1870,13 +1953,14 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
               order.businessId === business.id && (!branch || order.branchId === branch.id),
           ),
           range,
+          // What is true now: the item and supply lists, as everywhere else.
           db.items
-            .filter((item) => item.businessId === business.id)
+            .filter((item) => item.businessId === business.id && !item.removedAt)
             .map((item) => ({ ...item, quantity: stockOf({ itemId: item.id }) })),
           costs,
           {
             supplies: db.supplies
-              .filter((supply) => supply.businessId === business.id)
+              .filter((supply) => supply.businessId === business.id && !supply.removedAt)
               .map((supply) => ({ ...supply, quantity: stockOf({ supplyId: supply.id }) })),
             costs: Object.fromEntries(
               db.supplyCosts

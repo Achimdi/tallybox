@@ -121,7 +121,8 @@ select bag_eq(
     'set_staff_branches',
     -- Deleting archived items and supplies (owner)
     'delete_item',
-    'delete_supply'
+    'delete_supply',
+    'rename_category'
   ],
   'signed-in users can run only the functions meant for them'
 );

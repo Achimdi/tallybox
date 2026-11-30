@@ -264,12 +264,23 @@ export interface ItemsApi {
   /** Owner only. Every change to how the item counts stock, newest first. */
   stockModeChanges(itemId: string): Promise<StockModeChange[]>
   /**
-   * Owner only: deletes an archived item for good (added by mistake), with its
-   * stock, cost and stock entries. Refused with archive_first while on sale,
-   * has_sales once it was ever sold, and in_held_order while a hold has it.
+   * Owner only, for an archived item. Never sold: deleted completely, with its
+   * stock, cost and stock entries ('deleted'). Sold before: gone from every
+   * list for good, its past sales kept, any stock left counted down to 0
+   * ('removed'). Refused with archive_first while on sale and in_held_order
+   * while a hold has it.
    */
-  delete(itemId: string): Promise<void>
+  delete(itemId: string): Promise<{ outcome: DeleteOutcome }>
+  /**
+   * Owner only: renames a category on every item that has it (merging it into
+   * a category of that name); an empty name removes it, leaving those items
+   * with none. Returns how many items changed; not_found if none has it.
+   */
+  renameCategory(input: { from: string; to: string }): Promise<{ changed: number }>
 }
+
+/** What deleting did: gone completely, or (sold before) gone from every list. */
+export type DeleteOutcome = 'deleted' | 'removed'
 
 // ---------------------------------------------------------------------------
 // Shared supplies: stock counted by packaging or materials (bottles, caps…)
@@ -317,11 +328,11 @@ export interface SuppliesApi {
   archive(supplyId: string): Promise<void>
   restore(supplyId: string): Promise<void>
   /**
-   * Owner only: deletes an archived supply for good. Refused with
-   * archive_first, supply_in_use while any item (archived too) uses it, and
-   * has_sales once a sale ever used it.
+   * Owner only, for an archived supply: as for items ('deleted' if no sale
+   * ever used it, otherwise 'removed'). Refused with archive_first, and
+   * supply_in_use while any item (archived too) uses it.
    */
-  delete(supplyId: string): Promise<void>
+  delete(supplyId: string): Promise<{ outcome: DeleteOutcome }>
 }
 
 // ---------------------------------------------------------------------------

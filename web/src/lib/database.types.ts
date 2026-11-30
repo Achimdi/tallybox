@@ -539,6 +539,7 @@ export type Database = {
           name_lower: string | null
           price: number
           quantity: number
+          removed_at: string | null
           tracks_own_stock: boolean
           unit: string | null
           updated_at: string
@@ -554,6 +555,7 @@ export type Database = {
           name_lower?: string | null
           price: number
           quantity?: number
+          removed_at?: string | null
           tracks_own_stock?: boolean
           unit?: string | null
           updated_at?: string
@@ -569,6 +571,7 @@ export type Database = {
           name_lower?: string | null
           price?: number
           quantity?: number
+          removed_at?: string | null
           tracks_own_stock?: boolean
           unit?: string | null
           updated_at?: string
@@ -1037,6 +1040,7 @@ export type Database = {
           name: string
           name_lower: string | null
           quantity: number
+          removed_at: string | null
           unit: string | null
           updated_at: string
         }
@@ -1049,6 +1053,7 @@ export type Database = {
           name: string
           name_lower?: string | null
           quantity?: number
+          removed_at?: string | null
           unit?: string | null
           updated_at?: string
         }
@@ -1061,6 +1066,7 @@ export type Database = {
           name?: string
           name_lower?: string | null
           quantity?: number
+          removed_at?: string | null
           unit?: string | null
           updated_at?: string
         }
@@ -1247,8 +1253,8 @@ export type Database = {
         }
         Returns: string
       }
-      delete_item: { Args: { p_item_id: string }; Returns: undefined }
-      delete_supply: { Args: { p_supply_id: string }; Returns: undefined }
+      delete_item: { Args: { p_item_id: string }; Returns: string }
+      delete_supply: { Args: { p_supply_id: string }; Returns: string }
       discard_held_order: {
         Args: { p_held_order_id: string }
         Returns: undefined
@@ -1286,6 +1292,7 @@ export type Database = {
         }
         Returns: string
       }
+      rename_category: { Args: { p_from: string; p_to: string }; Returns: number }
       restore_item: { Args: { p_item_id: string }; Returns: undefined }
       restore_supply: { Args: { p_supply_id: string }; Returns: undefined }
       sales_report: {

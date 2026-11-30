@@ -141,6 +141,8 @@ export interface MockItem {
   active: boolean
   createdAt: string
   updatedAt: string
+  /** Deleted after being sold: kept for the records, gone from every list. */
+  removedAt?: string | null
 }
 
 /** An item as the seed builds it: with the stock it ends with, then placed at the main branch. */
@@ -158,6 +160,8 @@ export interface MockSupply {
   active: boolean
   createdAt: string
   updatedAt: string
+  /** Deleted after being sold: kept for the records, gone from every list. */
+  removedAt?: string | null
 }
 
 export interface SeedSupply extends MockSupply {
