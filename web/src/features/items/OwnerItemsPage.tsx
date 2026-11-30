@@ -1,5 +1,5 @@
 import type { Item } from '@/api/types'
-import { Boxes, PackagePlus, Truck } from 'lucide-react'
+import { Boxes, PackagePlus, Tags, Truck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button, ButtonLink } from '@/components/Button'
 import { FilterChips } from '@/components/FilterChips'
@@ -57,15 +57,20 @@ export default function OwnerItemsPage() {
       count: all.filter((item) => !item.active).length,
     },
   ]
+  const inView = all.filter(
+    (item) => (view === 'archived' ? !item.active : item.active) && (view !== 'low' || isLow(item)),
+  )
+  // Only categories that have items here: one whose items were all archived
+  // shows under Archived, not On sale.
+  const names = categoriesOf(inView)
+  const shownCategory = names.includes(category) ? category : ALL
   const categories = [
     { value: ALL, label: 'All categories' },
-    ...categoriesOf(all).map((name) => ({ value: name, label: name })),
+    ...names.map((name) => ({ value: name, label: name })),
   ]
-  const shown = all.filter(
+  const shown = inView.filter(
     (item) =>
-      (view === 'archived' ? !item.active : item.active) &&
-      (view !== 'low' || isLow(item)) &&
-      (category === ALL || item.category === category) &&
+      (shownCategory === ALL || item.category === shownCategory) &&
       matchesSearch(item.name, search),
   )
 
@@ -113,9 +118,22 @@ export default function OwnerItemsPage() {
         <FilterChips
           label="Category"
           options={categories}
-          value={category}
+          value={shownCategory}
           onChange={setCategory}
         />
+      ) : null}
+      {categoriesOf(all).length > 0 ? (
+        <Can action="owner">
+          <div>
+            <ButtonLink
+              to="/owner/items/categories"
+              variant="ghost"
+              leadingIcon={<Tags aria-hidden="true" className="size-5" />}
+            >
+              Rename or remove categories
+            </ButtonLink>
+          </div>
+        </Can>
       ) : null}
 
       {items.isPending ? (
@@ -147,7 +165,7 @@ export default function OwnerItemsPage() {
                   : 'No items match'
             }
             action={
-              search || category !== ALL ? (
+              search || shownCategory !== ALL ? (
                 <Button
                   variant="secondary"
                   onClick={() => {

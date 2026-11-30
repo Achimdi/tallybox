@@ -1,6 +1,7 @@
 import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import type { DeleteOutcome } from '@/api/types'
 import { Button } from '@/components/Button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useToast } from '@/components/toast-context'
@@ -13,25 +14,32 @@ interface DeleteForGoodProps {
   name: string
   /** Where to go once it is gone. */
   home: string
-  remove: () => Promise<void>
+  remove: () => Promise<{ outcome: DeleteOutcome }>
   busy: boolean
 }
 
 /**
- * For something archived that was added by mistake: deletes it for good,
- * after asking. The server refuses anything ever sold, and says why.
+ * Deletes something archived, after asking. One never sold goes completely;
+ * one that was sold leaves every list but its past sales stay on the books.
  */
 export function DeleteForGood({ kind, name, home, remove, busy }: DeleteForGoodProps) {
   const navigate = useNavigate()
   const toast = useToast()
   const online = useOnlineStatus()
   const [asking, setAsking] = useState(false)
+  const list = kind === 'item' ? 'items' : 'supplies'
+  const sold = kind === 'item' ? 'sold' : 'used in a sale'
 
   const confirm = async () => {
     try {
-      await remove()
+      const { outcome } = await remove()
       setAsking(false)
-      toast({ title: `${name} deleted`, tone: 'success' })
+      toast({
+        title: `${name} deleted`,
+        description:
+          outcome === 'removed' ? 'Its past sales stay in your records and reports.' : undefined,
+        tone: 'success',
+      })
       await navigate(home, { replace: true })
     } catch (thrown) {
       setAsking(false)
@@ -44,8 +52,9 @@ export function DeleteForGood({ kind, name, home, remove, busy }: DeleteForGoodP
     <section className="flex flex-col gap-3 rounded-card border border-line bg-surface-raised p-5 shadow-soft">
       <h2 className="text-title text-ink">Delete for good</h2>
       <p className="text-body text-ink-muted">
-        Added by mistake? Delete it with its stock and stock history. An {kind} that was ever sold
-        can&apos;t be deleted: it stays archived, so its sales stay in your records.
+        No longer needed, or added by mistake? Delete it from your {list}. If it was ever {sold},
+        its past sales, receipts and reports stay as they are, and any stock left is counted down to
+        0.
       </p>
       <div>
         <Button
@@ -61,7 +70,7 @@ export function DeleteForGood({ kind, name, home, remove, busy }: DeleteForGoodP
         open={asking}
         onOpenChange={setAsking}
         title={`Delete ${name} for good?`}
-        description={`It disappears from your ${kind === 'item' ? 'items' : 'supplies'}, with its stock and stock history. This can't be undone.`}
+        description={`It disappears from your ${list} and can't be brought back. Past sales stay in your records.`}
         confirmLabel="Delete"
         tone="danger"
         loading={busy}

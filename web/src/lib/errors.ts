@@ -134,7 +134,7 @@ const USER_MESSAGES = {
   },
   supply_in_use: {
     title: 'Items still use this supply',
-    description: 'Change those items to stop using it first, then archive it.',
+    description: 'Change those items so they stop using it, then try again.',
   },
   stock_not_counted: {
     title: "This item's own stock isn't counted",
@@ -151,10 +151,6 @@ const USER_MESSAGES = {
   archive_first: {
     title: 'Archive it first',
     description: 'Only archived items and supplies can be deleted.',
-  },
-  has_sales: {
-    title: "It has been sold, so it can't be deleted",
-    description: 'Its sales stay in your records. Keep it archived instead: it stays hidden.',
   },
   in_held_order: {
     title: 'A held order still has this item',

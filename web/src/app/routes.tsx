@@ -40,6 +40,7 @@ const OwnerOrdersPage = lazy(() => import('@/features/orders/OwnerOrdersPage'))
 const OwnerItemsPage = lazy(() => import('@/features/items/OwnerItemsPage'))
 const ItemFormPage = lazy(() => import('@/features/items/ItemFormPage'))
 const ItemDetailPage = lazy(() => import('@/features/items/ItemDetailPage'))
+const CategoriesPage = lazy(() => import('@/features/items/CategoriesPage'))
 const RestockPage = lazy(() => import('@/features/stock/RestockPage'))
 const AdjustStockPage = lazy(() => import('@/features/stock/AdjustStockPage'))
 const LedgerPage = lazy(() => import('@/features/stock/LedgerPage'))
@@ -201,6 +202,14 @@ export const routes: RouteObject[] = [
                 element: (
                   <Allow action="owner">
                     <ItemFormPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'items/categories',
+                element: (
+                  <Allow action="owner">
+                    <CategoriesPage />
                   </Allow>
                 ),
               },

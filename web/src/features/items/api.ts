@@ -101,3 +101,16 @@ export function useDeleteItem() {
     },
   })
 }
+
+/**
+ * Owner only: renames a category on every item in it (merging it into a
+ * category of that name), or removes it when `to` is empty.
+ */
+export function useRenameCategory() {
+  const api = useApi()
+  const refresh = useRefreshStock()
+  return useMutation({
+    mutationFn: (input: { from: string; to: string }) => api.items.renameCategory(input),
+    onSettled: refresh,
+  })
+}

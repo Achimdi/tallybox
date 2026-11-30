@@ -350,23 +350,106 @@ describe('deleting archived items', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Delete item' }))
     const dialog = await screen.findByRole('alertdialog')
-    expect(within(dialog).getByText(/can't be undone/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/can't be brought back/)).toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/owner/items'))
     expect((await test.api.items.list()).some((item) => item.id === typo.id)).toBe(false)
   })
 
-  it('says why something sold cannot be deleted', async () => {
+  it('deletes something sold from the lists, keeping its sales', async () => {
     const test = await signedInTestApi('owner')
     const sold = await itemNamed(test.api, 'Bar soap')
     await test.api.items.archive(sold.id)
-    renderApp({ path: `/owner/items/${sold.id}`, api: test.api })
+    const { router } = renderApp({ path: `/owner/items/${sold.id}`, api: test.api })
     await userEvent.click(await screen.findByRole('button', { name: 'Delete item' }))
     await userEvent.click(
       within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
     )
-    expect(await screen.findByText("It has been sold, so it can't be deleted")).toBeInTheDocument()
-    expect((await test.api.items.list()).some((item) => item.id === sold.id)).toBe(true)
+    expect(
+      await screen.findByText('Its past sales stay in your records and reports.'),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/owner/items'))
+    expect((await test.api.items.list()).some((item) => item.id === sold.id)).toBe(false)
+    // Its sales stay on the books.
+    const { rows } = await test.api.stock.movements({ itemId: sold.id, limit: 200 })
+    expect(rows.some((move) => move.type === 'sale')).toBe(true)
+  })
+})
+
+describe('categories', () => {
+  const addItem = (
+    api: Awaited<ReturnType<typeof signedInTestApi>>['api'],
+    name: string,
+    category: string,
+  ) =>
+    api.items.upsert({
+      itemId: crypto.randomUUID(),
+      name,
+      category,
+      unit: '',
+      price: 10000,
+      costPrice: null,
+      lowStockLevel: null,
+      openingQuantity: 0,
+      tracksOwnStock: true,
+      supplies: [],
+    })
+
+  it('shows only the categories of the items in view', async () => {
+    const test = await signedInTestApi('owner')
+    await test.api.items.archive((await addItem(test.api, 'Orange juice', 'Juices')).id)
+    await test.api.items.archive((await addItem(test.api, 'Old cake', 'Snacks')).id)
+    renderApp({ path: '/owner/items', api: test.api })
+
+    const chips = await screen.findByRole('radiogroup', { name: 'Category' })
+    expect(within(chips).getByRole('radio', { name: 'Drinks' })).toBeInTheDocument()
+    expect(within(chips).queryByRole('radio', { name: 'Juices' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('radio', { name: /Archived/ }))
+    expect(
+      within(screen.getByRole('radiogroup', { name: 'Category' })).getByRole('radio', {
+        name: 'Juices',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('renames a category into another, and removes one', async () => {
+    const test = await signedInTestApi('owner')
+    const juice = await addItem(test.api, 'Orange juice', 'Juices')
+    const { router } = renderApp({ path: '/owner/items', api: test.api })
+    await userEvent.click(await screen.findByRole('link', { name: /Rename or remove categories/ }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/owner/items/categories'))
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Rename Juices' }, { timeout: 10_000 }),
+    )
+    const rename = await screen.findByRole('alertdialog')
+    const field = within(rename).getByLabelText(/New name/)
+    await userEvent.clear(field)
+    await userEvent.type(field, 'drinks')
+    expect(within(rename).getByText(/Drinks already exists/)).toBeInTheDocument()
+    await userEvent.click(within(rename).getByRole('button', { name: 'Rename' }))
+    expect(await screen.findByText('Juices moved into Drinks')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Rename Juices' })).not.toBeInTheDocument(),
+    )
+    expect((await itemNamed(test.api, juice.name)).category).toBe('Drinks')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Baby' }))
+    const remove = await screen.findByRole('alertdialog')
+    expect(within(remove).getByText(/stay, with no category/)).toBeInTheDocument()
+    await userEvent.click(within(remove).getByRole('button', { name: 'Remove' }))
+    expect(await screen.findByText('Baby removed')).toBeInTheDocument()
+    const items = await test.api.items.list()
+    expect(items.some((item) => item.category === 'Baby')).toBe(false)
+  })
+
+  it('is for the owner only', async () => {
+    const test = await signedInTestApi('staff')
+    renderApp({ path: '/owner/items/categories', api: test.api })
+    expect(
+      await screen.findByRole('heading', { name: "You don't have access to this" }),
+    ).toBeInTheDocument()
   })
 })
