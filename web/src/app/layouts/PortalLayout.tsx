@@ -97,7 +97,7 @@ export function PortalLayout({ portal }: PortalLayoutProps) {
         )
       ) : null}
 
-      <header className="no-print sticky top-0 z-20 border-b border-line bg-surface-raised">
+      <header className="no-print sticky top-(--tb-sticky-top) z-20 border-b border-line bg-surface-raised">
         <div className={cn(CONTAINER, 'flex h-14 items-center gap-3')}>
           <LogoSymbol className="size-8 md:hidden" />
           <div className="flex min-w-0 flex-1 flex-col">

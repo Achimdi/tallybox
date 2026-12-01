@@ -367,6 +367,12 @@ export default function GalleryPage() {
             hint="A word for one of this item, like pack or bottle. Not a number."
           />
           <TextField label="Disabled field" disabled defaultValue="Cannot change this" />
+          <TextField
+            label="Read-only value"
+            readOnly
+            defaultValue="sunrise-demo"
+            hint="Shown like a value, not a field to type in."
+          />
           <div>
             <Button type="submit">Check form</Button>
           </div>

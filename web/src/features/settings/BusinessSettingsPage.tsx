@@ -360,7 +360,7 @@ function SettingsForm({ settings }: { settings: BusinessSettings }) {
               </div>
             ) : null}
           </div>
-          <div className="min-w-0 lg:sticky lg:top-20">
+          <div className="min-w-0 lg:sticky lg:top-[calc(5rem+var(--tb-sticky-top))]">
             <WatermarkPreview
               businessName={previewName}
               currencyCode={previewCurrency}

@@ -133,7 +133,7 @@ export function DataTable<Row>({
                     )}
                   >
                     {index === 0 && href ? (
-                      <Link to={href} className="font-medium text-ink hover:underline">
+                      <Link to={href} className="block py-0.5 font-medium text-ink hover:underline">
                         {column.cell(row)}
                       </Link>
                     ) : (

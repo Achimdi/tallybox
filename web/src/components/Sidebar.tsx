@@ -55,7 +55,7 @@ export function Sidebar({
     <nav
       aria-label="Main"
       className={cn(
-        'no-print fixed inset-y-0 left-0 z-30 flex flex-col border-r border-line bg-surface-raised transition-[width] duration-150',
+        'no-print fixed top-(--tb-sticky-top) bottom-0 left-0 z-30 flex flex-col border-r border-line bg-surface-raised transition-[width] duration-150',
         collapsed ? 'w-16' : 'w-60',
       )}
     >

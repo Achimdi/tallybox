@@ -262,6 +262,9 @@
   --tb-icon: 1.25rem;
   --tb-icon-sm: 1rem;
   --tb-shadow-soft: none;
+  /* The height of the offline notice while it shows: the top bar, the side
+     navigation and pinned panels sit below it. Set by OfflineBanner. */
+  --tb-sticky-top: 0px;
 }
 
 @media (min-width: 64rem) and (pointer: fine) {

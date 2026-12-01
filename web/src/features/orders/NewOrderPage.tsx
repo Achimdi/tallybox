@@ -232,7 +232,7 @@ export default function NewOrderPage() {
         // One scroll area; the total, payment and Confirm stay pinned at its foot.
         <aside
           aria-label="Cart and payment"
-          className={`sticky top-20 flex max-h-[calc(100dvh-6rem)] flex-col overflow-y-auto ${PANEL}`}
+          className={`sticky top-[calc(5rem+var(--tb-sticky-top))] flex max-h-[calc(100dvh-6rem-var(--tb-sticky-top))] flex-col overflow-y-auto ${PANEL}`}
         >
           <h2 className="px-4 pt-4 pb-1 text-title text-ink">Cart</h2>
           <CartPanel items={forSale} supplies={sellingSupplies} branchId={sellingBranchId} pinned />

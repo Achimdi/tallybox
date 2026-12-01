@@ -78,7 +78,7 @@ export function SideRail({ items, header, footer }: SideRailProps) {
   return (
     <nav
       aria-label="Main"
-      className="no-print fixed inset-y-0 left-0 z-30 hidden w-20 flex-col items-stretch gap-2 border-r border-line bg-surface-raised py-4 md:flex lg:hidden"
+      className="no-print fixed top-(--tb-sticky-top) bottom-0 left-0 z-30 hidden w-20 flex-col items-stretch gap-2 border-r border-line bg-surface-raised py-4 md:flex lg:hidden"
     >
       {header ? <div className="flex justify-center pb-2">{header}</div> : null}
       <div className="flex flex-1 flex-col gap-1 overflow-y-auto">

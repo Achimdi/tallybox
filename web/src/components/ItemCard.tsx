@@ -48,7 +48,7 @@ export function ItemCard({
   const body = (
     <>
       <span className="flex items-start justify-between gap-2">
-        <span className="line-clamp-2 text-body font-semibold text-ink desk:line-clamp-3">
+        <span className="line-clamp-3 text-body font-semibold text-ink">
           {readOnly ? null : <span className="sr-only">Add</span>} {name}
         </span>
         {inCart > 0 ? (
