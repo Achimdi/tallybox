@@ -6,9 +6,12 @@ import { z } from 'zod'
 import type { GeneratedCode } from '@/api/types'
 import { DEFAULT_REDEEM_DAYS, MAX_REDEEM_DAYS } from '@/domain/activationCodes'
 import { LIMITS } from '@/domain/rules'
+import { ActionBar } from '@/components/ActionBar'
 import { ErrorBanner } from '@/components/Banner'
 import { BackLink } from '@/components/BackLink'
 import { Button, ButtonLink } from '@/components/Button'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
 import { buttonClasses } from '@/components/button-styles'
 import { TextField } from '@/components/TextField'
 import { useToast } from '@/components/toast-context'
@@ -98,11 +101,11 @@ export default function GenerateCodePage() {
 
   if (fresh) {
     return (
-      <div className="mx-auto flex max-w-md flex-col gap-6">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-5 desk:gap-4">
         <BackLink to="/admin/codes" label="Codes" />
         <section
           aria-labelledby="fresh-title"
-          className="flex flex-col gap-4 rounded-card border-2 border-primary bg-surface-raised p-5 shadow-soft"
+          className="flex flex-col gap-4 rounded-card border-2 border-primary bg-surface-raised p-5"
         >
           <div className="flex flex-col gap-1">
             <h1 id="fresh-title" className="text-label text-ink-muted">
@@ -116,7 +119,7 @@ export default function GenerateCodePage() {
               Access: {accessLengthLabel(fresh.accessDays)} from registration.
             </p>
           </div>
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 sm:grid sm:grid-cols-2">
             <Button
               onClick={() => void copy(fresh.code)}
               leadingIcon={<Copy aria-hidden="true" className="icon" />}
@@ -147,69 +150,79 @@ export default function GenerateCodePage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-md flex-col gap-6">
-      <BackLink to="/admin/codes" label="Codes" />
-      <header className="flex flex-col gap-1">
-        <h1 className="text-title-lg text-ink">Generate a code</h1>
-        <p className="text-body text-ink-muted">
-          One code per new business. Only the owner email below can use it, and only once.
-        </p>
-      </header>
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 desk:gap-4">
+      <PageHeader
+        back={{ to: '/admin/codes', label: 'Codes' }}
+        title="Generate a code"
+        subtitle="One code per new business. Only the owner email below can use it, and only once."
+      />
 
-      <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-5">
+      <form
+        noValidate
+        onSubmit={(event) => void onSubmit(event)}
+        className="flex flex-col gap-5 desk:gap-4"
+      >
         <ErrorBanner error={generate.error} />
-        <TextField
-          label="Owner's email"
-          required
-          type="email"
-          inputMode="email"
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          error={errors.ownerEmail?.message}
-          {...register('ownerEmail')}
-        />
-        <TextField
-          label="Note"
-          autoComplete="off"
-          optional
-          hint="For example the client's name."
-          error={errors.note?.message}
-          {...register('note')}
-        />
-        <TextField
-          label="Redeem within (days)"
-          required
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={MAX_REDEEM_DAYS}
-          hint="How long the code can be used to register. Not how long the business keeps access."
-          error={errors.redeemDays?.message}
-          {...register('redeemDays', { valueAsNumber: true })}
-        />
-        <AccessLengthPicker
-          label="Access length"
-          hint="How long the business may use Tallybox after it registers. You can extend it later."
-          choice={choice}
-          customDays={customDays}
-          onChoiceChange={(value) => {
-            setChoice(value)
-            setAccessError(undefined)
-          }}
-          onCustomDaysChange={setCustomDays}
-          customError={accessError}
-        />
-        <Button
-          type="submit"
-          size="lg"
-          fullWidth
-          loading={generate.isPending}
-          loadingLabel="Generating…"
-          disabled={!online}
-        >
-          Generate code
-        </Button>
+        <Panel padding="lg">
+          <div className="flex flex-col gap-5 desk:gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <TextField
+                label="Owner's email"
+                required
+                type="email"
+                inputMode="email"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                error={errors.ownerEmail?.message}
+                {...register('ownerEmail')}
+              />
+              <TextField
+                label="Note"
+                autoComplete="off"
+                optional
+                hint="For example the client's name."
+                error={errors.note?.message}
+                {...register('note')}
+              />
+            </div>
+            <TextField
+              className="sm:max-w-xs"
+              label="Redeem within (days)"
+              required
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_REDEEM_DAYS}
+              hint="How long the code can be used to register. Not how long the business keeps access."
+              error={errors.redeemDays?.message}
+              {...register('redeemDays', { valueAsNumber: true })}
+            />
+            <AccessLengthPicker
+              label="Access length"
+              hint="How long the business may use Tallybox after it registers. You can extend it later."
+              choice={choice}
+              customDays={customDays}
+              onChoiceChange={(value) => {
+                setChoice(value)
+                setAccessError(undefined)
+              }}
+              onCustomDaysChange={setCustomDays}
+              customError={accessError}
+            />
+          </div>
+        </Panel>
+        <ActionBar>
+          <Button
+            type="submit"
+            size="lg"
+            loading={generate.isPending}
+            loadingLabel="Generating…"
+            disabled={!online}
+          >
+            Generate code
+          </Button>
+        </ActionBar>
       </form>
     </div>
   )

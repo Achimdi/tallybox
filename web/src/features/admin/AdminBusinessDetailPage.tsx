@@ -9,6 +9,8 @@ import { BottomSheet } from '@/components/BottomSheet'
 import { Button } from '@/components/Button'
 import { buttonClasses } from '@/components/button-styles'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
 import { Skeleton } from '@/components/Skeleton'
 import { ErrorState } from '@/components/states'
 import { StatusChip } from '@/components/StatusChip'
@@ -18,10 +20,11 @@ import { cn } from '@/lib/cn'
 import { formatDateTime } from '@/lib/dates'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
 import {
-  accessChip,
+  accessText,
   formatDay,
   MY_TIMEZONE,
   resolveAccessChoice,
+  statusChip,
   type AccessChoice,
 } from './access'
 import { AccessLengthPicker } from './AccessLengthPicker'
@@ -40,10 +43,9 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 rounded-card border border-line bg-surface-raised p-5 shadow-soft">
-      <h2 className="text-title text-ink">{title}</h2>
-      {children}
-    </section>
+    <Panel title={title}>
+      <div className="flex flex-col gap-3">{children}</div>
+    </Panel>
   )
 }
 
@@ -90,7 +92,7 @@ export default function AdminBusinessDetailPage() {
   }
 
   const data = business.data
-  const access = accessChip(data)
+  const status = statusChip(data)
   const extendDays = resolveAccessChoice(choice, customDays)
   const newEnd =
     extendDays === undefined
@@ -161,158 +163,164 @@ export default function AdminBusinessDetailPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <BackLink to="/admin/businesses" label="Businesses" />
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 desk:gap-4">
+      <PageHeader
+        back={{ to: '/admin/businesses', label: 'Businesses' }}
+        title={data.name}
+        meta={<StatusChip status={status.status} label={status.label} />}
+        subtitle={`${data.businessCode} · Access: ${accessText(data)}`}
+      />
 
-      <header className="flex flex-col gap-2">
-        <h1 className="text-title-lg text-ink">{data.name}</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-body text-ink-muted">{data.businessCode}</span>
-          <StatusChip status={data.status} />
-          <StatusChip status={access.status} label={access.label} />
-        </div>
-      </header>
-
-      <Section title="Overview">
-        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Detail label="Owner">
-            {data.ownerName ?? 'No owner'}
-            {data.ownerEmail ? (
-              <span className="block text-ink-muted">{data.ownerEmail}</span>
-            ) : null}
-          </Detail>
-          <Detail label="Staff accounts">
-            {data.activeStaffCount} active of {data.staffCount}
-          </Detail>
-          <Detail label="Orders">
-            {data.orderCount} in total, {data.orderCountToday} today
-          </Detail>
-          <Detail label="Last sign-in">
-            {data.lastActivityAt
-              ? formatDateTime(new Date(data.lastActivityAt), MY_TIMEZONE)
-              : 'Never'}
-          </Detail>
-          <Detail label="Registered">{formatDay(data.createdAt)}</Detail>
-          <Detail label="Access ends">
-            {data.accessEndsAt ? formatDay(data.accessEndsAt) : 'Open-ended (no end date)'}
-          </Detail>
-          {data.status === 'suspended' ? (
-            <>
-              <Detail label="Suspended">
-                {data.suspendedAt ? formatDay(data.suspendedAt) : ''}
+      {/* Desktop: what the business is on the left, what you can do on the right. */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 desk:gap-4">
+        <div className="flex min-w-0 flex-col gap-5 desk:gap-4">
+          <Section title="Overview">
+            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Detail label="Owner">
+                {data.ownerName ?? 'No owner'}
+                {data.ownerEmail ? (
+                  <span className="block text-ink-muted">{data.ownerEmail}</span>
+                ) : null}
               </Detail>
-              <Detail label="Reason">{data.suspendedReason ?? ''}</Detail>
-            </>
-          ) : null}
-        </dl>
-      </Section>
+              <Detail label="Staff accounts">
+                {data.activeStaffCount} active of {data.staffCount}
+              </Detail>
+              <Detail label="Orders">
+                {data.orderCount} in total, {data.orderCountToday} today
+              </Detail>
+              <Detail label="Last sign-in">
+                {data.lastActivityAt
+                  ? formatDateTime(new Date(data.lastActivityAt), MY_TIMEZONE)
+                  : 'Never'}
+              </Detail>
+              <Detail label="Registered">{formatDay(data.createdAt)}</Detail>
+              <Detail label="Access ends">
+                {data.accessEndsAt ? formatDay(data.accessEndsAt) : 'Open-ended (no end date)'}
+              </Detail>
+              {data.status === 'suspended' ? (
+                <>
+                  <Detail label="Suspended">
+                    {data.suspendedAt ? formatDay(data.suspendedAt) : ''}
+                  </Detail>
+                  <Detail label="Reason">{data.suspendedReason ?? ''}</Detail>
+                </>
+              ) : null}
+            </dl>
+          </Section>
 
-      <Section title="Access period">
-        <p className="text-body text-ink-muted">
-          {data.accessEndsAt
-            ? `Access ends on ${formatDay(data.accessEndsAt)}. After a 3-day grace period the business is locked until access is extended. Nothing is deleted.`
-            : 'This business has open-ended access.'}
-        </p>
-        <div>
-          <Button
-            onClick={() => {
-              extend.reset()
-              setExtendOpen(true)
-            }}
-            disabled={!online}
-            leadingIcon={<CalendarPlus aria-hidden="true" className="icon" />}
-          >
-            Extend access
-          </Button>
+          <Section title="Branches">
+            <BranchLimits key={`${data.branchesEnabled}:${data.maxBranches}`} business={data} />
+          </Section>
         </div>
-      </Section>
 
-      <Section title="Branches">
-        <BranchLimits key={`${data.branchesEnabled}:${data.maxBranches}`} business={data} />
-      </Section>
-
-      <Section title={data.status === 'active' ? 'Suspend business' : 'Business is suspended'}>
-        <ErrorBanner error={setStatus.error} />
-        {data.status === 'active' ? (
-          <>
-            <TextField
-              label="Reason for suspending"
-              value={reason}
-              maxLength={LIMITS.reasonMax}
-              onChange={(event) => setReason(event.target.value)}
-              hint="Only you see this. Everyone in the business is locked out until you reactivate it."
-              error={reasonError}
-            />
-            <div>
-              <Button variant="danger" onClick={askToSuspend} disabled={!online}>
-                Suspend business
-              </Button>
-            </div>
-          </>
-        ) : (
-          <div>
-            <Button onClick={() => setConfirming('reactivate')} disabled={!online}>
-              Reactivate business
-            </Button>
-          </div>
-        )}
-      </Section>
-
-      <Section title="Owner password reset">
-        <p className="text-body text-ink-muted">
-          For an owner who forgot their password. Check it&apos;s really them first, then send the
-          one-time link by WhatsApp.
-        </p>
-        <ErrorBanner error={resetLink.error} />
-        {resetLink.data ? (
-          <div className="flex flex-col gap-3">
-            {resetLink.data.simulated ? (
-              <Banner
-                tone="info"
-                title="Simulated in demo mode"
-                description="This link resets nothing. In the live app it is a real one-time link."
-              />
-            ) : null}
-            <p className="text-body break-all text-ink select-all">{resetLink.data.url}</p>
-            <p className="text-label font-normal text-ink-muted">
-              For {resetLink.data.ownerEmail}. Works once, until{' '}
-              {formatDateTime(new Date(resetLink.data.expiresAt), MY_TIMEZONE)}.
+        <div className="flex min-w-0 flex-col gap-5 desk:gap-4">
+          <Section title="Access period">
+            <p className="text-body text-ink-muted">
+              {data.accessEndsAt
+                ? `Access ends on ${formatDay(data.accessEndsAt)}. After a 3-day grace period the business is locked until access is extended. Nothing is deleted.`
+                : 'This business has open-ended access.'}
             </p>
-            <div className="flex flex-col gap-3 sm:flex-row">
+            <div>
               <Button
-                variant="secondary"
-                onClick={() => void copyLink(resetLink.data.url)}
-                leadingIcon={<Copy aria-hidden="true" className="icon" />}
+                onClick={() => {
+                  extend.reset()
+                  setExtendOpen(true)
+                }}
+                disabled={!online}
+                leadingIcon={<CalendarPlus aria-hidden="true" className="icon" />}
               >
-                Copy link
+                Extend access
               </Button>
-              <a
-                href={whatsAppShareUrl(
-                  `Here is your Tallybox password reset link. It works once: ${resetLink.data.url}`,
-                )}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={cn(buttonClasses({ variant: 'secondary' }), 'hover:bg-surface-sunken')}
-              >
-                <MessageCircle aria-hidden="true" className="icon" />
-                <span>Share on WhatsApp</span>
-              </a>
             </div>
-          </div>
-        ) : (
-          <div>
-            <Button
-              variant="secondary"
-              onClick={() => resetLink.mutate(data.id)}
-              loading={resetLink.isPending}
-              disabled={!online || !data.ownerEmail}
-              leadingIcon={<KeyRound aria-hidden="true" className="icon" />}
-            >
-              Create reset link
-            </Button>
-          </div>
-        )}
-      </Section>
+          </Section>
+
+          <Section title={data.status === 'active' ? 'Suspend business' : 'Business is suspended'}>
+            <ErrorBanner error={setStatus.error} />
+            {data.status === 'active' ? (
+              <>
+                <TextField
+                  label="Reason for suspending"
+                  value={reason}
+                  maxLength={LIMITS.reasonMax}
+                  onChange={(event) => setReason(event.target.value)}
+                  hint="Only you see this. Everyone in the business is locked out until you reactivate it."
+                  error={reasonError}
+                />
+                <div>
+                  <Button variant="danger" onClick={askToSuspend} disabled={!online}>
+                    Suspend business
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <div>
+                <Button onClick={() => setConfirming('reactivate')} disabled={!online}>
+                  Reactivate business
+                </Button>
+              </div>
+            )}
+          </Section>
+
+          <Section title="Owner password reset">
+            <p className="text-body text-ink-muted">
+              For an owner who forgot their password. Check it&apos;s really them first, then send
+              the one-time link by WhatsApp.
+            </p>
+            <ErrorBanner error={resetLink.error} />
+            {resetLink.data ? (
+              <div className="flex flex-col gap-3">
+                {resetLink.data.simulated ? (
+                  <Banner
+                    tone="info"
+                    title="Simulated in demo mode"
+                    description="This link resets nothing. In the live app it is a real one-time link."
+                  />
+                ) : null}
+                <p className="text-body break-all text-ink select-all">{resetLink.data.url}</p>
+                <p className="text-label font-normal text-ink-muted">
+                  For {resetLink.data.ownerEmail}. Works once, until{' '}
+                  {formatDateTime(new Date(resetLink.data.expiresAt), MY_TIMEZONE)}.
+                </p>
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <Button
+                    variant="secondary"
+                    onClick={() => void copyLink(resetLink.data.url)}
+                    leadingIcon={<Copy aria-hidden="true" className="icon" />}
+                  >
+                    Copy link
+                  </Button>
+                  <a
+                    href={whatsAppShareUrl(
+                      `Here is your Tallybox password reset link. It works once: ${resetLink.data.url}`,
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={cn(
+                      buttonClasses({ variant: 'secondary' }),
+                      'hover:bg-surface-sunken',
+                    )}
+                  >
+                    <MessageCircle aria-hidden="true" className="icon" />
+                    <span>Share on WhatsApp</span>
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <Button
+                  variant="secondary"
+                  onClick={() => resetLink.mutate(data.id)}
+                  loading={resetLink.isPending}
+                  disabled={!online || !data.ownerEmail}
+                  leadingIcon={<KeyRound aria-hidden="true" className="icon" />}
+                >
+                  Create reset link
+                </Button>
+              </div>
+            )}
+          </Section>
+        </div>
+      </div>
 
       <BottomSheet
         open={extendOpen}

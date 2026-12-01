@@ -3,8 +3,11 @@ import { useState } from 'react'
 import type { AdminActivationCode } from '@/api/types'
 import { Button, ButtonLink } from '@/components/Button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { DataTable } from '@/components/DataTable'
 import { FilterChips } from '@/components/FilterChips'
-import { ListGroup, ListItem } from '@/components/ListItem'
+import { ListItem } from '@/components/ListItem'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
 import { SkeletonList } from '@/components/Skeleton'
 import { EmptyState, ErrorState } from '@/components/states'
 import { StatusChip } from '@/components/StatusChip'
@@ -23,22 +26,22 @@ const FILTERS: readonly { value: Filter; label: string }[] = [
   { value: 'revoked', label: 'Revoked' },
 ]
 
-function codeSubtitle(code: AdminActivationCode): string {
-  const parts: string[] = []
-  if (code.note) parts.push(code.note)
+/** What happened to the code, or until when it can be used. */
+function codeState(code: AdminActivationCode): string | null {
   if (code.status === 'used') {
-    parts.push(
-      code.usedByBusinessName
-        ? `Used by ${code.usedByBusinessName}${code.usedAt ? ` on ${formatDay(code.usedAt)}` : ''}`
-        : 'Used',
-    )
-  } else if (code.status === 'expired') {
-    parts.push(`Expired ${formatDay(code.redeemBy)}`)
-  } else if (code.status === 'unused') {
-    parts.push(`Redeem by ${formatDay(code.redeemBy)}`)
+    return code.usedByBusinessName
+      ? `Used by ${code.usedByBusinessName}${code.usedAt ? ` on ${formatDay(code.usedAt)}` : ''}`
+      : 'Used'
   }
-  parts.push(`Access: ${accessLengthLabel(code.accessDays)}`)
-  return parts.join(' · ')
+  if (code.status === 'expired') return `Expired ${formatDay(code.redeemBy)}`
+  if (code.status === 'unused') return `Redeem by ${formatDay(code.redeemBy)}`
+  return null
+}
+
+function codeSubtitle(code: AdminActivationCode): string {
+  return [code.note, codeState(code), `Access: ${accessLengthLabel(code.accessDays)}`]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 /** Developer portal: every activation code and its status. */
@@ -77,36 +80,45 @@ export default function AdminCodesPage() {
     })
   }
 
+  const revokeButton = (code: AdminActivationCode) =>
+    code.status === 'unused' ? (
+      <Button variant="ghost" size="sm" onClick={() => setToRevoke(code)} disabled={!online}>
+        Revoke
+      </Button>
+    ) : null
+
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-title-lg text-ink">Activation codes</h1>
-        <ButtonLink
-          to="/admin/codes/new"
-          leadingIcon={<Plus aria-hidden="true" className="icon" />}
-        >
-          Generate code
-        </ButtonLink>
-      </header>
+    <div className="flex flex-col gap-5 desk:gap-4">
+      <PageHeader
+        title="Activation codes"
+        actions={
+          <ButtonLink
+            to="/admin/codes/new"
+            leadingIcon={<Plus aria-hidden="true" className="icon" />}
+          >
+            Generate code
+          </ButtonLink>
+        }
+      />
 
       <FilterChips label="Filter codes" options={options} value={filter} onChange={setFilter} />
 
       {codes.isPending ? (
         <SkeletonList rows={4} label="Loading codes" />
       ) : codes.isError ? (
-        <div className="rounded-card border border-line bg-surface-raised">
+        <Panel>
           <ErrorState error={codes.error} onRetry={() => void codes.refetch()} />
-        </div>
+        </Panel>
       ) : codes.data.length === 0 ? (
-        <div className="rounded-card border border-line bg-surface-raised">
+        <Panel>
           <EmptyState
             title="No codes yet"
             description="Generate one for each new business."
             action={<ButtonLink to="/admin/codes/new">Generate code</ButtonLink>}
           />
-        </div>
+        </Panel>
       ) : shown.length === 0 ? (
-        <div className="rounded-card border border-line bg-surface-raised">
+        <Panel>
           <EmptyState
             title="No codes match"
             action={
@@ -115,28 +127,65 @@ export default function AdminCodesPage() {
               </Button>
             }
           />
-        </div>
+        </Panel>
       ) : (
-        <ListGroup>
-          {shown.map((code) => (
+        <DataTable
+          caption="Activation codes"
+          rows={shown}
+          rowKey={(code) => code.id}
+          columns={[
+            {
+              key: 'owner',
+              header: 'Owner email',
+              className: 'font-medium break-all text-ink',
+              cell: (code) => code.ownerEmail,
+            },
+            {
+              key: 'note',
+              header: 'Note',
+              from: 'lg',
+              className: 'text-ink-muted',
+              cell: (code) => code.note ?? '—',
+            },
+            {
+              key: 'state',
+              header: 'Details',
+              className: 'text-ink-muted',
+              cell: (code) => codeState(code) ?? '—',
+            },
+            {
+              key: 'access',
+              header: 'Access',
+              from: 'lg',
+              className: 'whitespace-nowrap text-ink-muted',
+              cell: (code) => accessLengthLabel(code.accessDays),
+            },
+            {
+              key: 'status',
+              header: 'Status',
+              cell: (code) => <StatusChip status={code.status} />,
+            },
+            {
+              key: 'actions',
+              header: <span className="sr-only">Actions</span>,
+              align: 'right',
+              cell: revokeButton,
+            },
+          ]}
+          mobileRow={(code) => (
             <ListItem
-              key={code.id}
               wrap
               title={code.ownerEmail}
               subtitle={codeSubtitle(code)}
               trailing={
                 <>
                   <StatusChip status={code.status} />
-                  {code.status === 'unused' ? (
-                    <Button variant="ghost" onClick={() => setToRevoke(code)} disabled={!online}>
-                      Revoke
-                    </Button>
-                  ) : null}
+                  {revokeButton(code)}
                 </>
               }
             />
-          ))}
-        </ListGroup>
+          )}
+        />
       )}
 
       <ConfirmDialog
