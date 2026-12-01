@@ -5,11 +5,11 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { useApi } from '@/api/context'
 import { ErrorBanner } from '@/components/Banner'
-import { BackLink } from '@/components/BackLink'
 import { Button } from '@/components/Button'
 import { ListGroup, ListItem } from '@/components/ListItem'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
 import { PasswordField } from '@/components/PasswordField'
-import { SectionHeader } from '@/components/SectionHeader'
 import { useToast } from '@/components/toast-context'
 import { PASSWORD_MAX, PASSWORD_MIN } from '@/domain/rules'
 import { staffRoleLabel } from '@/domain/permissions'
@@ -87,9 +87,11 @@ export default function ProfilePage() {
       : null
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-6">
-      {usesManageArea(user) ? <BackLink to="/owner/more" label="More" /> : null}
-      <h1 className="text-title-lg text-ink">Profile</h1>
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-5 desk:gap-4">
+      <PageHeader
+        title="Profile"
+        {...(usesManageArea(user) ? { back: { to: '/owner/more', label: 'More' } } : {})}
+      />
 
       <ListGroup>
         <ListItem
@@ -110,11 +112,7 @@ export default function ProfilePage() {
         ) : null}
       </ListGroup>
 
-      <section aria-labelledby="password-title" className="flex flex-col gap-3">
-        <SectionHeader title="Change password" />
-        <span id="password-title" className="sr-only">
-          Change password
-        </span>
+      <Panel title="Change password" padding="lg">
         <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
           <ErrorBanner error={otherError} />
           <PasswordField
@@ -147,10 +145,11 @@ export default function ProfilePage() {
             </Button>
           </div>
         </form>
-      </section>
+      </Panel>
 
       <Button
         variant="secondary"
+        className="sm:self-start"
         onClick={guarded.signOut}
         leadingIcon={<LogOut aria-hidden="true" className="icon" />}
       >

@@ -3,6 +3,7 @@ import type { Branch, StaffMember } from '@/api/types'
 import { ErrorBanner } from '@/components/Banner'
 import { Button } from '@/components/Button'
 import { CheckboxField } from '@/components/CheckboxField'
+import { Panel } from '@/components/Panel'
 import { RadioCards } from '@/components/RadioCards'
 import { useToast } from '@/components/toast-context'
 import { STAFF_ROLES, type StaffRole } from '@/domain/permissions'
@@ -105,32 +106,28 @@ export function RoleAndBranchesEditor({
   }
 
   return (
-    <section
-      aria-labelledby="role-title"
-      className="flex flex-col gap-4 rounded-card border border-line bg-surface-raised p-5 shadow-soft"
-    >
-      <h2 id="role-title" className="text-title text-ink">
-        Role and branches
-      </h2>
-      <ErrorBanner error={error} />
-      <RoleAndBranchesFields
-        staffRole={staffRole}
-        onStaffRole={setStaffRole}
-        branchIds={branchIds}
-        onBranchIds={setBranchIds}
-        branches={branches}
-        showErrors={showErrors}
-      />
-      <div>
-        <Button
-          onClick={() => void save()}
-          loading={busy}
-          loadingLabel="Saving…"
-          disabled={!online || !changed}
-        >
-          Save role and branches
-        </Button>
+    <Panel title="Role and branches">
+      <div className="flex flex-col gap-4">
+        <ErrorBanner error={error} />
+        <RoleAndBranchesFields
+          staffRole={staffRole}
+          onStaffRole={setStaffRole}
+          branchIds={branchIds}
+          onBranchIds={setBranchIds}
+          branches={branches}
+          showErrors={showErrors}
+        />
+        <div>
+          <Button
+            onClick={() => void save()}
+            loading={busy}
+            loadingLabel="Saving…"
+            disabled={!online || !changed}
+          >
+            Save role and branches
+          </Button>
+        </div>
       </div>
-    </section>
+    </Panel>
   )
 }

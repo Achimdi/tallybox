@@ -16,6 +16,8 @@ import { BackLink } from '@/components/BackLink'
 import { Button, ButtonLink } from '@/components/Button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Money } from '@/components/Money'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
 import { Skeleton } from '@/components/Skeleton'
 import { StatCard } from '@/components/StatCard'
 import { ErrorState } from '@/components/states'
@@ -59,9 +61,9 @@ function BranchOverview({ branch }: { branch: Branch }) {
           <Skeleton className="h-28 rounded-card" />
         </>
       ) : day.isError ? (
-        <div className="rounded-card border border-line bg-surface-raised sm:col-span-2">
+        <Panel className="sm:col-span-2">
           <ErrorState error={day.error} onRetry={() => void day.refetch()} />
-        </div>
+        </Panel>
       ) : (
         <>
           <StatCard
@@ -156,35 +158,82 @@ export default function BranchDetailPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-      <BackLink to="/owner/branches" label="Branches" />
-      <header className="flex flex-col gap-2">
-        <h1 className="text-title-lg break-words text-ink">{branch.name}</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          {branch.isDefault ? <StatusChip status="main_branch" label="Main branch" /> : null}
-          {branch.active ? (
-            <StatusChip status="active" label="Open" />
-          ) : (
-            <StatusChip status="closed" />
-          )}
-        </div>
-      </header>
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 desk:gap-4">
+      <PageHeader
+        back={{ to: '/owner/branches', label: 'Branches' }}
+        title={branch.name}
+        meta={
+          <>
+            {branch.isDefault ? <StatusChip status="main_branch" label="Main branch" /> : null}
+            {branch.active ? (
+              <StatusChip status="active" label="Open" />
+            ) : (
+              <StatusChip status="closed" />
+            )}
+          </>
+        }
+        actions={
+          <>
+            <ButtonLink
+              to={`/owner/branches/${branch.id}/edit`}
+              variant="secondary"
+              leadingIcon={<Pencil aria-hidden="true" className="icon" />}
+            >
+              Edit details
+            </ButtonLink>
+            {!branch.isDefault && branch.active ? (
+              <Button
+                variant="secondary"
+                onClick={() => setConfirm('main')}
+                disabled={!online}
+                leadingIcon={<Star aria-hidden="true" className="icon" />}
+              >
+                Make main branch
+              </Button>
+            ) : null}
+            {branch.isDefault ? null : (
+              <Button
+                variant={branch.active ? 'danger-ghost' : 'secondary'}
+                onClick={() => (branch.active ? setConfirm('close') : void toggleActive())}
+                loading={setActive.isPending && !branch.active}
+                loadingLabel="Opening…"
+                disabled={!online}
+                leadingIcon={
+                  branch.active ? (
+                    <DoorClosed aria-hidden="true" className="icon" />
+                  ) : (
+                    <DoorOpen aria-hidden="true" className="icon" />
+                  )
+                }
+              >
+                {branch.active ? 'Close branch' : 'Open again'}
+              </Button>
+            )}
+          </>
+        }
+      />
       <ErrorBanner error={error} />
 
-      <section
-        aria-label="Details"
-        className="rounded-card border border-line bg-surface-raised p-5 shadow-soft"
-      >
-        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <Panel title="Details">
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3 desk:gap-3">
           <Detail label="Short code">{branch.code}</Detail>
           <Detail label="Address">{branch.address ?? 'Not set'}</Detail>
           <Detail label="Phone">{branch.phone ?? 'Not set'}</Detail>
         </dl>
-      </section>
+        {branch.isDefault ? (
+          <p className="mt-4 text-label font-normal text-ink-muted">
+            The main branch is where anything without a branch belongs, and it is always open. To
+            close it, make another branch the main branch first.
+          </p>
+        ) : null}
+      </Panel>
 
       <BranchOverview branch={branch} />
 
-      <nav aria-label="This branch" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <nav
+        aria-label="This branch"
+        className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap desk:gap-2"
+      >
         <Button
           variant="secondary"
           onClick={() => openWith('/owner/dashboard')}
@@ -207,53 +256,6 @@ export default function BranchDetailPage() {
           Orders
         </Button>
       </nav>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="text-title text-ink">Manage</h2>
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-          <ButtonLink
-            to={`/owner/branches/${branch.id}/edit`}
-            variant="secondary"
-            leadingIcon={<Pencil aria-hidden="true" className="icon" />}
-          >
-            Edit details
-          </ButtonLink>
-          {!branch.isDefault && branch.active ? (
-            <Button
-              variant="secondary"
-              onClick={() => setConfirm('main')}
-              disabled={!online}
-              leadingIcon={<Star aria-hidden="true" className="icon" />}
-            >
-              Make main branch
-            </Button>
-          ) : null}
-          {branch.isDefault ? null : (
-            <Button
-              variant="secondary"
-              onClick={() => (branch.active ? setConfirm('close') : void toggleActive())}
-              loading={setActive.isPending && !branch.active}
-              loadingLabel="Opening…"
-              disabled={!online}
-              leadingIcon={
-                branch.active ? (
-                  <DoorClosed aria-hidden="true" className="icon" />
-                ) : (
-                  <DoorOpen aria-hidden="true" className="icon" />
-                )
-              }
-            >
-              {branch.active ? 'Close branch' : 'Open again'}
-            </Button>
-          )}
-        </div>
-        {branch.isDefault ? (
-          <p className="text-label font-normal text-ink-muted">
-            The main branch is where anything without a branch belongs, and it is always open. To
-            close it, make another branch the main branch first.
-          </p>
-        ) : null}
-      </section>
 
       <ConfirmDialog
         open={confirm === 'close'}

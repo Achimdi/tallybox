@@ -10,6 +10,7 @@ import {
   Users,
 } from 'lucide-react'
 import { ListGroup, ListItem } from '@/components/ListItem'
+import { PageHeader } from '@/components/PageHeader'
 import { SectionHeader } from '@/components/SectionHeader'
 import { StatusChip } from '@/components/StatusChip'
 import { accessEndsSoon } from '@/domain/access'
@@ -35,8 +36,8 @@ export default function MorePage() {
     owner && (settings.data?.branchesEnabled === true || (branches.data?.length ?? 0) > 1)
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
-      <h1 className="text-title-lg text-ink">More</h1>
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 desk:gap-5">
+      <PageHeader title="More" />
 
       <section className="flex flex-col gap-3">
         <SectionHeader title="Shop" />

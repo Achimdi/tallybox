@@ -6,6 +6,8 @@ import { Banner, ErrorBanner } from '@/components/Banner'
 import { BackLink } from '@/components/BackLink'
 import { Button } from '@/components/Button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
 import { PasswordField } from '@/components/PasswordField'
 import { Skeleton } from '@/components/Skeleton'
 import { ErrorState } from '@/components/states'
@@ -56,51 +58,49 @@ function ResetPassword({ member }: { member: StaffMember }) {
   }
 
   return (
-    <section
-      aria-labelledby="reset-title"
-      className="flex flex-col gap-3 rounded-card border border-line bg-surface-raised p-5 shadow-soft"
-    >
-      <h2 id="reset-title" className="text-title text-ink">
-        Reset password
-      </h2>
-      {done ? (
-        <Banner
-          tone="success"
-          title="Password changed"
-          description={`Tell ${member.displayName} the new password in person. It isn't shown again. They can change it after signing in.`}
-        />
-      ) : (
-        <p className="text-body text-ink-muted">
-          For when {member.displayName} forgets theirs. Choose a temporary password and tell them in
-          person.
-        </p>
-      )}
-      <ErrorBanner error={error} />
-      <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-3">
-        <PasswordField
-          label="New temporary password"
-          autoComplete="new-password"
-          value={password}
-          onChange={(event) => {
-            setPassword(event.target.value)
-            setProblem(undefined)
-            setDone(false)
-          }}
-          error={problem}
-          hint={`At least ${PASSWORD_MIN} characters.`}
-        />
-        <Button
-          type="submit"
-          variant="secondary"
-          loading={reset.isPending}
-          loadingLabel="Saving…"
-          disabled={!online}
-          leadingIcon={<KeyRound aria-hidden="true" className="icon" />}
-        >
-          Set new password
-        </Button>
-      </form>
-    </section>
+    <Panel title="Reset password">
+      <div className="flex flex-col gap-3">
+        {done ? (
+          <Banner
+            tone="success"
+            title="Password changed"
+            description={`Tell ${member.displayName} the new password in person. It isn't shown again. They can change it after signing in.`}
+          />
+        ) : (
+          <p className="text-body text-ink-muted">
+            For when {member.displayName} forgets theirs. Choose a temporary password and tell them
+            in person.
+          </p>
+        )}
+        <ErrorBanner error={error} />
+        <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-3">
+          <PasswordField
+            label="New temporary password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(event) => {
+              setPassword(event.target.value)
+              setProblem(undefined)
+              setDone(false)
+            }}
+            error={problem}
+            hint={`At least ${PASSWORD_MIN} characters.`}
+          />
+          <div>
+            <Button
+              type="submit"
+              variant="secondary"
+              loading={reset.isPending}
+              loadingLabel="Saving…"
+              disabled={!online}
+              leadingIcon={<KeyRound aria-hidden="true" className="icon" />}
+            >
+              Set new password
+            </Button>
+          </div>
+        </form>
+      </div>
+    </Panel>
   )
 }
 
@@ -164,17 +164,47 @@ export default function StaffDetailPage() {
     )
   }
 
+  const roleEditor =
+    owner && branches.data ? (
+      <RoleAndBranchesEditor
+        key={`${member.staffRole}:${member.branchIds.join()}`}
+        member={member}
+        branches={branches.data}
+      />
+    ) : null
+
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-5">
-      <BackLink to="/owner/staff" label="Staff" />
-      <header className="flex flex-wrap items-center gap-3">
-        <h1 className="text-title-lg break-words text-ink">{member.displayName}</h1>
-        {member.active ? (
-          <StatusChip status="active" />
-        ) : (
-          <StatusChip status="suspended" label="Turned off" />
-        )}
-      </header>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 desk:gap-4">
+      <PageHeader
+        back={{ to: '/owner/staff', label: 'Staff' }}
+        title={member.displayName}
+        meta={
+          member.active ? (
+            <StatusChip status="active" />
+          ) : (
+            <StatusChip status="suspended" label="Turned off" />
+          )
+        }
+        actions={
+          manageable ? (
+            <Button
+              variant={member.active ? 'secondary' : 'primary'}
+              onClick={() => (member.active ? setConfirming(true) : toggle())}
+              loading={setActive.isPending && !confirming}
+              disabled={!online}
+              leadingIcon={
+                member.active ? (
+                  <UserX aria-hidden="true" className="icon" />
+                ) : (
+                  <UserCheck aria-hidden="true" className="icon" />
+                )
+              }
+            >
+              {member.active ? 'Turn off account' : 'Turn account back on'}
+            </Button>
+          ) : null
+        }
+      />
 
       {!member.active ? (
         <Banner
@@ -184,56 +214,42 @@ export default function StaffDetailPage() {
         />
       ) : null}
 
-      <section
-        aria-label="Sign-in details"
-        className="rounded-card border border-line bg-surface-raised p-5 shadow-soft"
+      {/* Desktop: the account on the left, role and branches on the right. */}
+      <div
+        className={
+          roleEditor
+            ? 'grid grid-cols-1 items-start gap-5 lg:grid-cols-2 desk:gap-4'
+            : 'flex max-w-2xl flex-col gap-5 desk:gap-4'
+        }
       >
-        <dl className="grid grid-cols-2 gap-4">
-          <Detail label="Business code">{user.businessCode}</Detail>
-          <Detail label="Username">{member.username}</Detail>
-          <Detail label="Role">{staffRoleLabel(member.staffRole)}</Detail>
-          {(branches.data?.length ?? 0) > 1 ? (
-            <Detail label="Works at">
-              {member.branchIds
-                .map((id) => branches.data?.find((branch) => branch.id === id)?.name)
-                .filter(Boolean)
-                .join(', ') || 'No branch'}
-            </Detail>
-          ) : null}
-          <Detail label="Created">{formatDateTime(new Date(member.createdAt), timezone)}</Detail>
-          <Detail label="Last signed in">
-            {member.lastLoginAt ? formatDateTime(new Date(member.lastLoginAt), timezone) : 'Never'}
-          </Detail>
-        </dl>
-      </section>
-
-      {owner && branches.data ? (
-        <RoleAndBranchesEditor
-          key={`${member.staffRole}:${member.branchIds.join()}`}
-          member={member}
-          branches={branches.data}
-        />
-      ) : null}
-
-      {manageable && member.active ? <ResetPassword member={member} /> : null}
-
-      {manageable ? (
-        <Button
-          variant={member.active ? 'secondary' : 'primary'}
-          onClick={() => (member.active ? setConfirming(true) : toggle())}
-          loading={setActive.isPending && !confirming}
-          disabled={!online}
-          leadingIcon={
-            member.active ? (
-              <UserX aria-hidden="true" className="icon" />
-            ) : (
-              <UserCheck aria-hidden="true" className="icon" />
-            )
-          }
-        >
-          {member.active ? 'Turn off account' : 'Turn account back on'}
-        </Button>
-      ) : null}
+        <div className="flex min-w-0 flex-col gap-5 desk:gap-4">
+          <Panel title="Sign-in details">
+            <dl className="grid grid-cols-2 gap-4 desk:gap-3">
+              <Detail label="Business code">{user.businessCode}</Detail>
+              <Detail label="Username">{member.username}</Detail>
+              <Detail label="Role">{staffRoleLabel(member.staffRole)}</Detail>
+              {(branches.data?.length ?? 0) > 1 ? (
+                <Detail label="Works at">
+                  {member.branchIds
+                    .map((id) => branches.data?.find((branch) => branch.id === id)?.name)
+                    .filter(Boolean)
+                    .join(', ') || 'No branch'}
+                </Detail>
+              ) : null}
+              <Detail label="Created">
+                {formatDateTime(new Date(member.createdAt), timezone)}
+              </Detail>
+              <Detail label="Last signed in">
+                {member.lastLoginAt
+                  ? formatDateTime(new Date(member.lastLoginAt), timezone)
+                  : 'Never'}
+              </Detail>
+            </dl>
+          </Panel>
+          {manageable && member.active ? <ResetPassword member={member} /> : null}
+        </div>
+        {roleEditor}
+      </div>
 
       <ConfirmDialog
         open={confirming}

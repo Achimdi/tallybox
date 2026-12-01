@@ -4,9 +4,11 @@ import { useForm } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import type { Branch } from '@/api/types'
+import { ActionBar } from '@/components/ActionBar'
 import { ErrorBanner } from '@/components/Banner'
-import { BackLink } from '@/components/BackLink'
 import { Button } from '@/components/Button'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
 import { Skeleton } from '@/components/Skeleton'
 import { ErrorState } from '@/components/states'
 import { TextField } from '@/components/TextField'
@@ -110,54 +112,64 @@ function BranchForm({ branch }: { branch: Branch | null }) {
   })
 
   return (
-    <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
+    <form
+      noValidate
+      onSubmit={(event) => void onSubmit(event)}
+      className="flex flex-col gap-5 desk:gap-4"
+    >
       <ErrorBanner error={error} />
-      <TextField
-        label="Name"
-        required
-        autoComplete="off"
-        placeholder="Lekki"
-        error={errors.name?.message}
-        {...nameField}
-      />
-      <TextField
-        label="Short code"
-        required
-        autoComplete="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        placeholder="lekki"
-        hint="Unique in your business, for example on exports. Lowercase letters, digits and hyphens."
-        error={errors.code?.message}
-        {...codeField}
-      />
-      <TextField
-        label="Address"
-        autoComplete="off"
-        optional
-        hint="Printed on this branch's receipts."
-        error={errors.address?.message}
-        {...register('address')}
-      />
-      <TextField
-        label="Phone"
-        type="tel"
-        autoComplete="off"
-        optional
-        hint="Printed on this branch's receipts instead of the business's."
-        error={errors.phone?.message}
-        {...register('phone')}
-      />
-      <Button
-        type="submit"
-        size="lg"
-        fullWidth
-        loading={isSubmitting}
-        loadingLabel="Saving…"
-        disabled={!online}
-      >
-        {editing ? 'Save changes' : 'Add branch'}
-      </Button>
+      <Panel padding="lg">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <TextField
+            label="Name"
+            required
+            autoComplete="off"
+            placeholder="Lekki"
+            error={errors.name?.message}
+            {...nameField}
+          />
+          <TextField
+            label="Short code"
+            required
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="lekki"
+            hint="Unique in your business, for example on exports. Lowercase letters, digits and hyphens."
+            error={errors.code?.message}
+            {...codeField}
+          />
+          <TextField
+            label="Address"
+            className="sm:col-span-2"
+            autoComplete="off"
+            optional
+            hint="Printed on this branch's receipts."
+            error={errors.address?.message}
+            {...register('address')}
+          />
+          <TextField
+            label="Phone"
+            type="tel"
+            autoComplete="off"
+            optional
+            hint="Printed on this branch's receipts instead of the business's."
+            error={errors.phone?.message}
+            {...register('phone')}
+          />
+        </div>
+      </Panel>
+      <ActionBar>
+        <Button
+          type="submit"
+          size="lg"
+          loading={isSubmitting}
+          loadingLabel="Saving…"
+          disabled={!online}
+        >
+          {editing ? 'Save changes' : 'Add branch'}
+        </Button>
+      </ActionBar>
     </form>
   )
 }
@@ -190,12 +202,14 @@ export default function BranchFormPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-5">
-      <BackLink
-        to={editing ? `/owner/branches/${branchId}` : '/owner/branches'}
-        label={editing ? 'Branch' : 'Branches'}
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 desk:gap-4">
+      <PageHeader
+        back={{
+          to: editing ? `/owner/branches/${branchId}` : '/owner/branches',
+          label: editing ? 'Branch' : 'Branches',
+        }}
+        title={editing ? 'Edit branch' : 'Add branch'}
       />
-      <h1 className="text-title-lg text-ink">{editing ? 'Edit branch' : 'Add branch'}</h1>
       {body}
     </div>
   )

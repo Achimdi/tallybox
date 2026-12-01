@@ -1,7 +1,10 @@
 import { UserPlus } from 'lucide-react'
-import { BackLink } from '@/components/BackLink'
+import type { StaffMember } from '@/api/types'
 import { ButtonLink } from '@/components/Button'
-import { ListGroup, ListItem } from '@/components/ListItem'
+import { DataTable } from '@/components/DataTable'
+import { ListItem } from '@/components/ListItem'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
 import { SkeletonList } from '@/components/Skeleton'
 import { EmptyState, ErrorState } from '@/components/states'
 import { StatusChip } from '@/components/StatusChip'
@@ -26,18 +29,31 @@ export default function StaffListPage() {
       .filter(Boolean)
       .join(', ')
 
+  const lastSignIn = (member: StaffMember) =>
+    member.lastLoginAt
+      ? `Last signed in ${formatDateTime(new Date(member.lastLoginAt), timezone)}`
+      : 'Never signed in'
+  const username = (member: StaffMember) =>
+    member.id === user.id ? `${member.username} (you)` : member.username
+  const status = (member: StaffMember) =>
+    member.active ? (
+      <StatusChip status="active" />
+    ) : (
+      <StatusChip status="suspended" label="Turned off" />
+    )
+
   let body
   if (staff.isPending) {
     body = <SkeletonList rows={3} label="Loading staff" />
   } else if (staff.isError) {
     body = (
-      <div className="rounded-card border border-line bg-surface-raised">
+      <Panel>
         <ErrorState error={staff.error} onRetry={() => void staff.refetch()} />
-      </div>
+      </Panel>
     )
   } else if (staff.data.length === 0) {
     body = (
-      <div className="rounded-card border border-line bg-surface-raised">
+      <Panel>
         <EmptyState
           title="No staff accounts yet"
           description="Create one for each person who takes orders. They sign in with your business code and their own username."
@@ -45,59 +61,91 @@ export default function StaffListPage() {
             owner ? <ButtonLink to="/owner/staff/new">Create staff account</ButtonLink> : undefined
           }
         />
-      </div>
+      </Panel>
     )
   } else {
     body = (
-      <ListGroup>
-        {staff.data.map((member) => (
+      <DataTable
+        caption="Staff"
+        rows={staff.data}
+        rowKey={(member) => member.id}
+        rowHref={(member) => `/owner/staff/${member.id}`}
+        columns={[
+          { key: 'name', header: 'Name', cell: (member) => member.displayName },
+          {
+            key: 'username',
+            header: 'Username',
+            className: 'text-ink-muted',
+            cell: username,
+          },
+          {
+            key: 'role',
+            header: 'Role',
+            className: 'whitespace-nowrap',
+            cell: (member) => staffRoleLabel(member.staffRole),
+          },
+          ...(multi
+            ? [
+                {
+                  key: 'branches',
+                  header: 'Works at',
+                  from: 'lg' as const,
+                  className: 'text-ink-muted',
+                  cell: (member: StaffMember) => branchNames(member.branchIds) || '—',
+                },
+              ]
+            : []),
+          {
+            key: 'signed-in',
+            header: 'Last signed in',
+            from: 'xl' as const,
+            className: 'text-ink-muted',
+            cell: (member: StaffMember) =>
+              member.lastLoginAt ? formatDateTime(new Date(member.lastLoginAt), timezone) : 'Never',
+          },
+          { key: 'status', header: 'Status', cell: status },
+        ]}
+        mobileRow={(member) => (
           <ListItem
-            key={member.id}
             to={`/owner/staff/${member.id}`}
             title={member.displayName}
             subtitle={[
-              member.id === user.id ? `${member.username} (you)` : member.username,
+              username(member),
               staffRoleLabel(member.staffRole),
               multi ? branchNames(member.branchIds) : null,
-              member.lastLoginAt
-                ? `Last signed in ${formatDateTime(new Date(member.lastLoginAt), timezone)}`
-                : 'Never signed in',
+              lastSignIn(member),
             ]
               .filter(Boolean)
               .join(' · ')}
             wrap
-            trailing={
-              member.active ? (
-                <StatusChip status="active" />
-              ) : (
-                <StatusChip status="suspended" label="Turned off" />
-              )
-            }
+            trailing={status(member)}
           />
-        ))}
-      </ListGroup>
+        )}
+      />
     )
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-      <BackLink to="/owner/more" label="More" />
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-title-lg text-ink">Staff</h1>
-          <p className="text-body text-ink-muted">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 desk:gap-4">
+      <PageHeader
+        back={{ to: '/owner/more', label: 'More' }}
+        title="Staff"
+        subtitle={
+          <>
             Business code: <span className="font-semibold text-ink">{user.businessCode}</span>
-          </p>
-        </div>
-        {owner && staff.data && staff.data.length > 0 ? (
-          <ButtonLink
-            to="/owner/staff/new"
-            leadingIcon={<UserPlus aria-hidden="true" className="icon" />}
-          >
-            Add staff
-          </ButtonLink>
-        ) : null}
-      </header>
+          </>
+        }
+        actions={
+          owner && staff.data && staff.data.length > 0 ? (
+            <ButtonLink
+              to="/owner/staff/new"
+              leadingIcon={<UserPlus aria-hidden="true" className="icon" />}
+            >
+              Add staff
+            </ButtonLink>
+          ) : null
+        }
+      />
       {body}
     </div>
   )

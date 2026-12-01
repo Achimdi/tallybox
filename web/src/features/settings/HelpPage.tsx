@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { BackLink } from '@/components/BackLink'
+import { PageHeader } from '@/components/PageHeader'
 
 const TOPICS: readonly { question: string; answer: ReactNode }[] = [
   {
@@ -48,16 +48,15 @@ const TOPICS: readonly { question: string; answer: ReactNode }[] = [
 /** Short answers to the questions owners ask most. */
 export default function HelpPage() {
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-      <BackLink to="/owner/more" label="More" />
-      <h1 className="text-title-lg text-ink">Help</h1>
-      <div className="flex flex-col gap-3">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 desk:gap-4">
+      <PageHeader back={{ to: '/owner/more', label: 'More' }} title="Help" />
+      <div className="flex flex-col gap-3 desk:gap-2">
         {TOPICS.map((topic) => (
           <details
             key={topic.question}
-            className="group rounded-card border border-line bg-surface-raised shadow-soft"
+            className="group rounded-card border border-line bg-surface-raised"
           >
-            <summary className="flex min-h-14 cursor-pointer items-center px-4 py-3 text-body font-medium text-ink">
+            <summary className="flex min-h-(--tb-row) cursor-pointer items-center px-4 py-3 text-body font-medium text-ink desk:py-2.5">
               {topic.question}
             </summary>
             <p className="px-4 pb-4 text-body text-ink-muted">{topic.answer}</p>

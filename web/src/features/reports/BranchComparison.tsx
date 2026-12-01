@@ -2,7 +2,7 @@ import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useApi } from '@/api/context'
 import type { Branch } from '@/api/types'
-import { FilterChips } from '@/components/FilterChips'
+import { SegmentedControl } from '@/components/SegmentedControl'
 import { Skeleton } from '@/components/Skeleton'
 import { ErrorState } from '@/components/states'
 import { grossProfit, type ReportRange } from '@/domain/salesReport'
@@ -114,7 +114,13 @@ export function BranchComparison({
 
   return (
     <div className="flex flex-col gap-4">
-      <FilterChips label="Compare by" options={METRICS} value={metric} onChange={setMetric} />
+      <SegmentedControl
+        label="Compare by"
+        options={METRICS}
+        value={metric}
+        onChange={setMetric}
+        className="sm:self-start"
+      />
       {content}
       <p className="text-label font-normal text-ink-muted">{NOTES[metric]}</p>
     </div>

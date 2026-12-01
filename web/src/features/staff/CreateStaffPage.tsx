@@ -11,10 +11,12 @@ import {
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { BackLink } from '@/components/BackLink'
+import { ActionBar } from '@/components/ActionBar'
 import { Banner, ErrorBanner } from '@/components/Banner'
 import { Button, ButtonLink } from '@/components/Button'
 import { ListGroup, ListItem } from '@/components/ListItem'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
 import { PasswordField } from '@/components/PasswordField'
 import { TextField } from '@/components/TextField'
 import type { StaffRole } from '@/domain/permissions'
@@ -110,17 +112,15 @@ export default function CreateStaffPage() {
   const mayAddStaff = entitlements.canAdd('staff', staffList.data?.length ?? 0)
 
   return (
-    <div className="mx-auto flex max-w-md flex-col gap-6">
-      <BackLink to="/owner/staff" label="Staff" />
-      <header className="flex flex-col gap-1">
-        <h1 className="text-title-lg text-ink">Create staff account</h1>
-        <p className="text-body text-ink-muted">
-          Choose what they can do. Only you see settings, prices and the whole business.
-        </p>
-      </header>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 desk:gap-4">
+      <PageHeader
+        back={{ to: '/owner/staff', label: 'Staff' }}
+        title="Create staff account"
+        subtitle="Choose what they can do. Only you see settings, prices and the whole business."
+      />
 
       {created ? (
-        <section aria-labelledby="created-title" className="flex flex-col gap-4">
+        <section aria-labelledby="created-title" className="flex max-w-xl flex-col gap-4">
           <Banner
             tone="success"
             title={`${created.displayName} can now sign in`}
@@ -141,53 +141,65 @@ export default function CreateStaffPage() {
           </div>
         </section>
       ) : (
-        <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
+        <form
+          noValidate
+          onSubmit={(event) => void onSubmit(event)}
+          className="flex flex-col gap-5 desk:gap-4"
+        >
           <ErrorBanner error={error} />
-          <TextField
-            label="Name"
-            required
-            autoComplete="off"
-            hint="Shown on receipts and orders."
-            error={errors.displayName?.message}
-            {...register('displayName')}
-          />
-          <TextField
-            label="Username"
-            required
-            autoComplete="off"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            hint="What they type to sign in, for example chidi."
-            error={errors.username?.message}
-            {...register('username')}
-          />
-          <PasswordField
-            label="Temporary password"
-            required
-            autoComplete="new-password"
-            hint={`At least ${PASSWORD_MIN} characters. They can change it after signing in.`}
-            error={errors.password?.message}
-            {...register('password')}
-          />
-          <RoleAndBranchesFields
-            staffRole={staffRole}
-            onStaffRole={setStaffRole}
-            branchIds={branchIds}
-            onBranchIds={setChosenBranches}
-            branches={branches.data ?? []}
-            showErrors={placementErrors}
-          />
-          <Button
-            type="submit"
-            size="lg"
-            fullWidth
-            loading={isSubmitting}
-            loadingLabel="Creating…"
-            disabled={!online || !mayAddStaff}
-          >
-            Create account
-          </Button>
+          <Panel title="Account" padding="lg">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <TextField
+                label="Name"
+                required
+                autoComplete="off"
+                hint="Shown on receipts and orders."
+                error={errors.displayName?.message}
+                {...register('displayName')}
+              />
+              <TextField
+                label="Username"
+                required
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                hint="What they type to sign in, for example chidi."
+                error={errors.username?.message}
+                {...register('username')}
+              />
+              <PasswordField
+                className="sm:col-span-2"
+                label="Temporary password"
+                required
+                autoComplete="new-password"
+                hint={`At least ${PASSWORD_MIN} characters. They can change it after signing in.`}
+                error={errors.password?.message}
+                {...register('password')}
+              />
+            </div>
+          </Panel>
+          <Panel title="Role and branches" padding="lg">
+            <RoleAndBranchesFields
+              staffRole={staffRole}
+              onStaffRole={setStaffRole}
+              branchIds={branchIds}
+              onBranchIds={setChosenBranches}
+              branches={branches.data ?? []}
+              showErrors={placementErrors}
+            />
+          </Panel>
+          <ActionBar>
+            <Button
+              type="submit"
+              size="lg"
+              loading={isSubmitting}
+              loadingLabel="Creating…"
+              disabled={!online || !mayAddStaff}
+            >
+              Create account
+            </Button>
+          </ActionBar>
         </form>
       )}
     </div>

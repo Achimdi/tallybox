@@ -53,6 +53,8 @@ export function TextField({
           className={cn(
             'min-h-(--tb-control) w-full rounded-control border bg-surface-raised px-4 text-ink placeholder:text-ink-subtle desk:px-3',
             'transition-colors duration-150 disabled:bg-surface-sunken disabled:text-ink-muted',
+            // Read-only values look like text in a grey box, not like something to type in.
+            'enabled:read-only:border-transparent enabled:read-only:bg-surface-sunken enabled:read-only:font-semibold enabled:read-only:hover:border-transparent',
             error ? 'border-2 border-error' : 'border-line-control hover:border-ink-muted',
             trailing ? 'pr-14 desk:pr-11' : undefined,
           )}

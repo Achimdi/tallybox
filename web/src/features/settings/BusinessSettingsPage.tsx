@@ -4,10 +4,12 @@ import { useRef, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import type { BusinessSettings } from '@/api/types'
+import { ActionBar } from '@/components/ActionBar'
 import { Banner, ErrorBanner } from '@/components/Banner'
-import { BackLink } from '@/components/BackLink'
 import { Button } from '@/components/Button'
 import { CheckboxField } from '@/components/CheckboxField'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
 import { RadioCards } from '@/components/RadioCards'
 import { SelectField } from '@/components/SelectField'
 import { Skeleton } from '@/components/Skeleton'
@@ -181,192 +183,225 @@ function SettingsForm({ settings }: { settings: BusinessSettings }) {
   })
 
   return (
-    <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-5">
+    <form
+      noValidate
+      onSubmit={(event) => void onSubmit(event)}
+      className="flex flex-col gap-5 desk:gap-4"
+    >
       <ErrorBanner error={error} />
 
-      <section aria-labelledby="logo-title" className="flex flex-col gap-3">
-        <h2 id="logo-title" className="text-label text-ink">
-          Logo
-        </h2>
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-card border border-line bg-surface-sunken">
-            {shownLogo ? (
-              <img src={shownLogo} alt="Business logo" className="size-full object-contain" />
-            ) : (
-              <span className="text-caption text-ink-muted">No logo</span>
-            )}
+      <Panel title="Business" padding="lg">
+        <div className="flex flex-col gap-5 desk:gap-4">
+          <section aria-labelledby="logo-title" className="flex flex-col gap-3">
+            <h3 id="logo-title" className="text-label text-ink">
+              Logo
+            </h3>
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-card border border-line bg-surface-sunken">
+                {shownLogo ? (
+                  <img src={shownLogo} alt="Business logo" className="size-full object-contain" />
+                ) : (
+                  <span className="text-caption text-ink-muted">No logo</span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  onClick={() => fileInput.current?.click()}
+                  leadingIcon={<ImageUp aria-hidden="true" className="icon" />}
+                >
+                  {shownLogo ? 'Change' : 'Add logo'}
+                </Button>
+                {shownLogo ? (
+                  <Button
+                    variant="ghost"
+                    onClick={() => setLogo(null)}
+                    leadingIcon={<Trash2 aria-hidden="true" className="icon" />}
+                  >
+                    Remove
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              tabIndex={-1}
+              aria-label="Choose a logo picture"
+              onChange={(event) => {
+                void chooseLogo(event.target.files?.[0])
+                event.target.value = ''
+              }}
+            />
+            <p className="text-label font-normal text-ink-muted">
+              Shown on receipts. It is shrunk to a small size before saving.
+            </p>
+            {logoProblem ? (
+              <p className="text-label font-medium text-error-strong">{logoProblem}</p>
+            ) : null}
+          </section>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <TextField
+              label="Business name"
+              required
+              autoComplete="organization"
+              error={errors.name?.message}
+              {...register('name')}
+            />
+            <TextField
+              label="Business code"
+              value={settings.businessCode}
+              readOnly
+              hint="Staff type this to sign in. It can't be changed."
+            />
+            <TextField
+              label="Address"
+              autoComplete="street-address"
+              optional
+              hint="Shown on receipts."
+              error={errors.address?.message}
+              {...register('address')}
+            />
+            <TextField
+              label="Phone"
+              type="tel"
+              autoComplete="tel"
+              optional
+              hint="Shown on receipts."
+              error={errors.phone?.message}
+              {...register('phone')}
+            />
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              onClick={() => fileInput.current?.click()}
-              leadingIcon={<ImageUp aria-hidden="true" className="icon" />}
-            >
-              {shownLogo ? 'Change' : 'Add logo'}
-            </Button>
-            {shownLogo ? (
-              <Button
-                variant="ghost"
-                onClick={() => setLogo(null)}
-                leadingIcon={<Trash2 aria-hidden="true" className="icon" />}
-              >
-                Remove
-              </Button>
+        </div>
+      </Panel>
+
+      <Panel title="Money and time" padding="lg">
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <SelectField
+              label="Currency"
+              options={currencyOptions(settings.currencyCode)}
+              {...register('currencyCode')}
+            />
+            <SelectField
+              label="Time zone"
+              options={timezoneOptions(settings.timezone)}
+              hint="Decides when your business day starts and ends."
+              {...register('timezone')}
+            />
+          </div>
+          {currencyChanged ? (
+            <Banner
+              tone="warning"
+              title="Prices are not converted"
+              description="Every price keeps its number and just shows the new currency. Past orders and reports change their symbol too. Only do this if you set the wrong currency."
+            />
+          ) : null}
+        </div>
+      </Panel>
+
+      <Panel title="Receipts" padding="lg">
+        {/* Desktop: the choices on the left, the preview beside them. */}
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] desk:gap-6">
+          <div className="flex min-w-0 flex-col gap-4">
+            <TextField
+              label="Receipt message"
+              autoComplete="off"
+              placeholder="Thank you for shopping with us"
+              optional
+              hint="Printed at the bottom of every receipt."
+              error={errors.receiptFooter?.message}
+              {...register('receiptFooter')}
+            />
+            <Controller
+              control={control}
+              name="watermarkKind"
+              render={({ field }) => (
+                <RadioCards
+                  legend="Receipt watermark"
+                  description="A faint mark behind every receipt. Your logo, if you add one, also stays at the top."
+                  value={field.value}
+                  options={WATERMARK_OPTIONS}
+                  onChange={field.onChange}
+                />
+              )}
+            />
+            {watermarkKind === 'custom' ? (
+              <div className="flex flex-col gap-3">
+                <TextField
+                  label="Watermark words"
+                  autoComplete="off"
+                  optional
+                  placeholder={settings.name}
+                  hint={`Up to ${WATERMARK_TEXT_MAX} characters, like your business name.`}
+                  error={errors.watermarkText?.message}
+                  {...register('watermarkText')}
+                />
+                <Controller
+                  control={control}
+                  name="watermarkLogo"
+                  render={({ field }) => (
+                    <CheckboxField
+                      label="Use my logo"
+                      description={
+                        shownLogo
+                          ? 'Your logo, in grey, above the words.'
+                          : 'Add a logo at the top of this page first.'
+                      }
+                      checked={usesLogo}
+                      disabled={!shownLogo}
+                      onChange={field.onChange}
+                    />
+                  )}
+                />
+              </div>
             ) : null}
           </div>
+          <div className="min-w-0 lg:sticky lg:top-20">
+            <WatermarkPreview
+              businessName={previewName}
+              currencyCode={previewCurrency}
+              logoUrl={shownLogo}
+              footer={previewFooter}
+              watermark={receiptWatermark(
+                {
+                  kind: watermarkKind,
+                  text: watermarkText.replace(/\s+/g, ' ').trim() || null,
+                  useLogo: usesLogo,
+                },
+                shownLogo,
+              )}
+            />
+          </div>
         </div>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          className="sr-only"
-          tabIndex={-1}
-          aria-label="Choose a logo picture"
-          onChange={(event) => {
-            void chooseLogo(event.target.files?.[0])
-            event.target.value = ''
-          }}
-        />
-        <p className="text-label font-normal text-ink-muted">
-          Shown on receipts. It is shrunk to a small size before saving.
-        </p>
-        {logoProblem ? (
-          <p className="text-label font-medium text-error-strong">{logoProblem}</p>
-        ) : null}
-      </section>
+      </Panel>
 
-      <TextField
-        label="Business name"
-        required
-        autoComplete="organization"
-        error={errors.name?.message}
-        {...register('name')}
-      />
-      <TextField
-        label="Business code"
-        value={settings.businessCode}
-        readOnly
-        hint="Staff type this to sign in. It can't be changed."
-      />
-      <SelectField
-        label="Currency"
-        options={currencyOptions(settings.currencyCode)}
-        {...register('currencyCode')}
-      />
-      {currencyChanged ? (
-        <Banner
-          tone="warning"
-          title="Prices are not converted"
-          description="Every price keeps its number and just shows the new currency. Past orders and reports change their symbol too. Only do this if you set the wrong currency."
+      <Panel title="Stock" padding="lg">
+        <TextField
+          label="Default low-stock level"
+          inputMode="numeric"
+          autoComplete="off"
+          hint="Used for new items when you don't set one."
+          error={errors.defaultLowStockLevel?.message}
+          className="sm:max-w-xs"
+          {...register('defaultLowStockLevel')}
         />
-      ) : null}
-      <SelectField
-        label="Time zone"
-        options={timezoneOptions(settings.timezone)}
-        hint="Decides when your business day starts and ends."
-        {...register('timezone')}
-      />
-      <TextField
-        label="Address"
-        autoComplete="street-address"
-        optional
-        hint="Shown on receipts."
-        error={errors.address?.message}
-        {...register('address')}
-      />
-      <TextField
-        label="Phone"
-        type="tel"
-        autoComplete="tel"
-        optional
-        hint="Shown on receipts."
-        error={errors.phone?.message}
-        {...register('phone')}
-      />
-      <TextField
-        label="Receipt message"
-        autoComplete="off"
-        placeholder="Thank you for shopping with us"
-        optional
-        hint="Printed at the bottom of every receipt."
-        error={errors.receiptFooter?.message}
-        {...register('receiptFooter')}
-      />
-      <Controller
-        control={control}
-        name="watermarkKind"
-        render={({ field }) => (
-          <RadioCards
-            legend="Receipt watermark"
-            description="A faint mark behind every receipt. Your logo, if you add one, also stays at the top."
-            value={field.value}
-            options={WATERMARK_OPTIONS}
-            onChange={field.onChange}
-          />
-        )}
-      />
-      {watermarkKind === 'custom' ? (
-        <div className="flex flex-col gap-3">
-          <TextField
-            label="Watermark words"
-            autoComplete="off"
-            optional
-            placeholder={settings.name}
-            hint={`Up to ${WATERMARK_TEXT_MAX} characters, like your business name.`}
-            error={errors.watermarkText?.message}
-            {...register('watermarkText')}
-          />
-          <Controller
-            control={control}
-            name="watermarkLogo"
-            render={({ field }) => (
-              <CheckboxField
-                label="Use my logo"
-                description={
-                  shownLogo
-                    ? 'Your logo, in grey, above the words.'
-                    : 'Add a logo at the top of this page first.'
-                }
-                checked={usesLogo}
-                disabled={!shownLogo}
-                onChange={field.onChange}
-              />
-            )}
-          />
-        </div>
-      ) : null}
-      <WatermarkPreview
-        businessName={previewName}
-        currencyCode={previewCurrency}
-        logoUrl={shownLogo}
-        footer={previewFooter}
-        watermark={receiptWatermark(
-          {
-            kind: watermarkKind,
-            text: watermarkText.replace(/\s+/g, ' ').trim() || null,
-            useLogo: usesLogo,
-          },
-          shownLogo,
-        )}
-      />
-      <TextField
-        label="Default low-stock level"
-        inputMode="numeric"
-        autoComplete="off"
-        hint="Used for new items when you don't set one."
-        error={errors.defaultLowStockLevel?.message}
-        {...register('defaultLowStockLevel')}
-      />
-      <Button
-        type="submit"
-        size="lg"
-        fullWidth
-        loading={isSubmitting}
-        loadingLabel="Saving…"
-        disabled={!online}
-      >
-        Save settings
-      </Button>
+      </Panel>
+
+      <ActionBar>
+        <Button
+          type="submit"
+          size="lg"
+          loading={isSubmitting}
+          loadingLabel="Saving…"
+          disabled={!online}
+        >
+          Save settings
+        </Button>
+      </ActionBar>
     </form>
   )
 }
@@ -376,9 +411,8 @@ export default function BusinessSettingsPage() {
   const settings = useBusinessSettings()
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-5">
-      <BackLink to="/owner/more" label="More" />
-      <h1 className="text-title-lg text-ink">Business settings</h1>
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 desk:gap-4">
+      <PageHeader back={{ to: '/owner/more', label: 'More' }} title="Business settings" />
       {settings.isPending ? (
         <div role="status" className="flex flex-col gap-4">
           <span className="sr-only">Loading settings</span>

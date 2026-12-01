@@ -4,12 +4,14 @@ import { useApi } from '@/api/context'
 import { Button } from '@/components/Button'
 import { FilterChips } from '@/components/FilterChips'
 import { Money } from '@/components/Money'
-import { SectionHeader } from '@/components/SectionHeader'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
 import { Skeleton } from '@/components/Skeleton'
 import { StatCard } from '@/components/StatCard'
 import { EmptyState, ErrorState } from '@/components/states'
 import { TextField } from '@/components/TextField'
 import { useToast } from '@/components/toast-context'
+import { Toolbar } from '@/components/Toolbar'
 import { PAYMENT_METHODS } from '@/domain/orders'
 import {
   bucketDays,
@@ -33,23 +35,8 @@ import { BranchComparison } from './BranchComparison'
 import { ColumnChart, type Column } from './ColumnChart'
 import { csvFileName, ordersCsv } from './exportCsv'
 
-function Card({
-  title,
-  children,
-  className,
-}: {
-  title: string
-  children: ReactNode
-  className?: string
-}) {
-  return (
-    <section className={`flex flex-col gap-3 ${className ?? ''}`}>
-      <SectionHeader title={title} />
-      <div className="rounded-card border border-line bg-surface-raised p-4 shadow-soft">
-        {children}
-      </div>
-    </section>
-  )
+function Card({ title, children }: { title: string; children: ReactNode }) {
+  return <Panel title={title}>{children}</Panel>
 }
 
 const shortDay = new Intl.DateTimeFormat('en', { timeZone: 'UTC', day: 'numeric', month: 'short' })
@@ -83,7 +70,7 @@ function SalesOverTime({ report, currency }: { report: SalesReport; currency: st
         formatTick={(value) => formatMoneyCompact(value, currency)}
       />
       <details className="mt-3">
-        <summary className="inline-flex min-h-12 cursor-pointer items-center text-label font-semibold text-primary">
+        <summary className="inline-flex min-h-(--tb-control) cursor-pointer items-center text-label font-semibold text-primary">
           Show as a table
         </summary>
         <table className="mt-2 w-full text-left text-body">
@@ -137,7 +124,7 @@ function ReportBody({
   const nothing = report.orders === 0 && report.voided === 0
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5 desk:gap-4">
       <section aria-label="Totals" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Sales"
@@ -162,16 +149,16 @@ function ReportBody({
       </section>
 
       {nothing ? (
-        <div className="rounded-card border border-line bg-surface-raised">
+        <Panel>
           <EmptyState
             title="No sales in this range"
             description="Try a longer range, or check back after the first orders."
           />
-        </div>
+        </Panel>
       ) : (
         <>
           {report.byDay.length > 1 ? <SalesOverTime report={report} currency={currency} /> : null}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 desk:gap-4">
             <Card title="By payment method">
               <BarList
                 label="Sales by payment method"
@@ -236,80 +223,89 @@ function ReportBody({
         </>
       )}
 
-      {report.supplies.length > 0 ? (
-        <Card title="Shared supplies">
-          <ul aria-label="Shared supplies" className="flex flex-col divide-y divide-line">
-            {report.supplies.map((supply) => (
-              <li key={supply.supplyId} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-body font-semibold text-ink">{supply.name}</span>
-                  <span className="text-label text-ink-muted tabular-nums">
-                    {supply.used} used · {supply.remaining} left now
-                  </span>
-                </div>
-                {supply.byItem.length > 0 ? (
-                  <BarList
-                    label={`${supply.name} used by item`}
-                    rows={supply.byItem.map((entry) => ({
-                      key: entry.itemId,
-                      label: entry.name,
-                      value: entry.used,
-                      valueText: String(entry.used),
-                    }))}
-                  />
-                ) : (
-                  <p className="text-label font-normal text-ink-muted">None used in this range.</p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
+      {report.supplies.length > 0 || showStockValue ? (
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 desk:gap-4">
+          {report.supplies.length > 0 ? (
+            <Card title="Shared supplies">
+              <ul aria-label="Shared supplies" className="flex flex-col divide-y divide-line">
+                {report.supplies.map((supply) => (
+                  <li
+                    key={supply.supplyId}
+                    className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0"
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="text-body font-semibold text-ink">{supply.name}</span>
+                      <span className="text-label text-ink-muted tabular-nums">
+                        {supply.used} used · {supply.remaining} left now
+                      </span>
+                    </div>
+                    {supply.byItem.length > 0 ? (
+                      <BarList
+                        label={`${supply.name} used by item`}
+                        rows={supply.byItem.map((entry) => ({
+                          key: entry.itemId,
+                          label: entry.name,
+                          value: entry.used,
+                          valueText: String(entry.used),
+                        }))}
+                      />
+                    ) : (
+                      <p className="text-label font-normal text-ink-muted">
+                        None used in this range.
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
 
-      {showStockValue ? (
-        <Card title="Stock value now">
-          {report.stockValue ? (
-            <div className="flex flex-col gap-3">
-              <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <dt className="text-label font-normal text-ink-muted">At cost price</dt>
-                  <dd className="text-title break-words text-ink">
-                    <Money minor={report.stockValue.atCost} currency={currency} />
-                  </dd>
+          {showStockValue ? (
+            <Card title="Stock value now">
+              {report.stockValue ? (
+                <div className="flex flex-col gap-3">
+                  <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <dt className="text-label font-normal text-ink-muted">At cost price</dt>
+                      <dd className="text-title break-words text-ink">
+                        <Money minor={report.stockValue.atCost} currency={currency} />
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-label font-normal text-ink-muted">At selling price</dt>
+                      <dd className="text-title break-words text-ink">
+                        <Money minor={report.stockValue.atPrice} currency={currency} />
+                      </dd>
+                    </div>
+                    {report.supplies.length > 0 ? (
+                      <div>
+                        <dt className="text-label font-normal text-ink-muted">
+                          Shared supplies at cost
+                        </dt>
+                        <dd className="text-title break-words text-ink">
+                          <Money minor={report.stockValue.suppliesAtCost} currency={currency} />
+                        </dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                  {report.stockValue.itemsWithoutCost > 0 ? (
+                    <p className="text-label font-normal text-ink-muted">
+                      {report.stockValue.itemsWithoutCost}{' '}
+                      {report.stockValue.itemsWithoutCost === 1 ? 'item has' : 'items have'} no cost
+                      price and
+                      {report.stockValue.itemsWithoutCost === 1 ? ' is' : ' are'} not counted. Add
+                      cost prices on Items.
+                    </p>
+                  ) : null}
                 </div>
-                <div>
-                  <dt className="text-label font-normal text-ink-muted">At selling price</dt>
-                  <dd className="text-title break-words text-ink">
-                    <Money minor={report.stockValue.atPrice} currency={currency} />
-                  </dd>
-                </div>
-                {report.supplies.length > 0 ? (
-                  <div>
-                    <dt className="text-label font-normal text-ink-muted">
-                      Shared supplies at cost
-                    </dt>
-                    <dd className="text-title break-words text-ink">
-                      <Money minor={report.stockValue.suppliesAtCost} currency={currency} />
-                    </dd>
-                  </div>
-                ) : null}
-              </dl>
-              {report.stockValue.itemsWithoutCost > 0 ? (
-                <p className="text-label font-normal text-ink-muted">
-                  {report.stockValue.itemsWithoutCost}{' '}
-                  {report.stockValue.itemsWithoutCost === 1 ? 'item has' : 'items have'} no cost
-                  price and
-                  {report.stockValue.itemsWithoutCost === 1 ? ' is' : ' are'} not counted. Add cost
-                  prices on Items.
+              ) : (
+                <p className="text-body text-ink-muted">
+                  Add cost prices to your items to see what your stock is worth.
                 </p>
-              ) : null}
-            </div>
-          ) : (
-            <p className="text-body text-ink-muted">
-              Add cost prices to your items to see what your stock is worth.
-            </p>
-          )}
-        </Card>
+              )}
+            </Card>
+          ) : null}
+        </div>
       ) : null}
     </div>
   )
@@ -403,7 +399,7 @@ export default function ReportsPage() {
     )
   } else if (report.isPending) {
     body = (
-      <div role="status" className="flex flex-col gap-6">
+      <div role="status" className="flex flex-col gap-5">
         <span className="sr-only">Loading the report</span>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {Array.from({ length: 4 }, (_, index) => (
@@ -415,9 +411,9 @@ export default function ReportsPage() {
     )
   } else if (report.isError) {
     body = (
-      <div className="rounded-card border border-line bg-surface-raised">
+      <Panel>
         <ErrorState error={report.error} onRetry={() => void report.refetch()} />
-      </div>
+      </Panel>
     )
   } else {
     body = (
@@ -437,41 +433,51 @@ export default function ReportsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-title-lg text-ink">Reports</h1>
-          <p className="text-body text-ink-muted">
+    <div className="flex flex-col gap-5 desk:gap-4">
+      <PageHeader
+        title="Reports"
+        subtitle={
+          <>
             {branchLabel ? `${branchLabel} · ` : ''}
             {valid ? rangeLabel(range.from, range.to) : 'Choose a range'}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => void exportCsv()}
-            loading={busy === 'csv'}
-            loadingLabel="Preparing…"
-            disabled={!valid || !online}
-            leadingIcon={<FileSpreadsheet aria-hidden="true" className="icon" />}
-          >
-            Export CSV
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => void downloadPdf()}
-            loading={busy === 'pdf'}
-            loadingLabel="Preparing…"
-            disabled={!report.data || !valid}
-            leadingIcon={<FileDown aria-hidden="true" className="icon" />}
-          >
-            PDF summary
-          </Button>
-        </div>
-      </header>
+          </>
+        }
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => void exportCsv()}
+              loading={busy === 'csv'}
+              loadingLabel="Preparing…"
+              disabled={!valid || !online}
+              leadingIcon={<FileSpreadsheet aria-hidden="true" className="icon" />}
+            >
+              Export CSV
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => void downloadPdf()}
+              loading={busy === 'pdf'}
+              loadingLabel="Preparing…"
+              disabled={!report.data || !valid}
+              leadingIcon={<FileDown aria-hidden="true" className="icon" />}
+            >
+              PDF summary
+            </Button>
+          </>
+        }
+      />
 
-      <BranchPicker mode="view" />
-      <FilterChips label="Period" options={PRESETS} value={preset} onChange={setPreset} />
+      <Toolbar className="justify-between gap-y-3">
+        <FilterChips
+          label="Period"
+          options={PRESETS}
+          value={preset}
+          onChange={setPreset}
+          className="min-w-0"
+        />
+        <BranchPicker mode="view" className="w-full sm:w-56" />
+      </Toolbar>
       {preset === 'custom' ? (
         <div className="grid grid-cols-2 gap-3 sm:max-w-md">
           <TextField
