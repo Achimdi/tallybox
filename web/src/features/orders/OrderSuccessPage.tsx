@@ -33,7 +33,7 @@ export default function OrderSuccessPage() {
   const data = order.data
   const itemCount = data.lines.reduce((sum, line) => sum + line.quantity, 0)
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-6 py-6 text-center">
+    <div className="mx-auto flex max-w-xl flex-col items-center gap-6 py-6 text-center">
       <SuccessCheck />
       <div className="flex flex-col gap-1">
         <h1 className="text-title-lg text-ink">
@@ -50,12 +50,24 @@ export default function OrderSuccessPage() {
         currency={user.currencyCode ?? 'NGN'}
         className="text-display text-ink"
       />
-      <ReceiptActions order={data} />
-      <div className="flex w-full flex-col gap-3 border-t border-line pt-6">
-        <ButtonLink to={`${base}/new-order`} size="lg" variant="secondary" fullWidth>
+      <ReceiptActions order={data} layout="wide" />
+      {/* Side by side from tablet size up, New order on the right. */}
+      <div className="flex w-full flex-col gap-3 border-t border-line pt-6 sm:flex-row-reverse">
+        <ButtonLink
+          to={`${base}/new-order`}
+          size="lg"
+          variant="secondary"
+          fullWidth
+          className="sm:flex-1"
+        >
           New order
         </ButtonLink>
-        <ButtonLink to={`${base}/orders/${data.id}`} variant="ghost" fullWidth>
+        <ButtonLink
+          to={`${base}/orders/${data.id}`}
+          variant="ghost"
+          fullWidth
+          className="sm:min-h-(--tb-control-lg) sm:flex-1"
+        >
           View order
         </ButtonLink>
       </div>

@@ -7,6 +7,8 @@ import { BackLink } from '@/components/BackLink'
 import { Button } from '@/components/Button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Money } from '@/components/Money'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
 import { Skeleton } from '@/components/Skeleton'
 import { ErrorState } from '@/components/states'
 import { StatusChip } from '@/components/StatusChip'
@@ -22,6 +24,7 @@ import { ReceiptActions } from '@/features/receipts/ReceiptActions'
 import { formatDateTime } from '@/lib/dates'
 import { userMessage, toAppError } from '@/lib/errors'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
+import { useScrollsSideways } from '@/lib/useScrollsSideways'
 import { useOrder, useVoidOrder } from './api'
 import { portalBase } from './portal'
 
@@ -70,7 +73,7 @@ function VoidOrder({ order }: { order: Order }) {
   return (
     <>
       <Button
-        variant="secondary"
+        variant="danger-ghost"
         onClick={() => {
           setReason('')
           setProblem(undefined)
@@ -118,6 +121,10 @@ export default function OrderDetailPage() {
   const timezone = user.timezone ?? 'UTC'
   const back = `${portalBase(user)}/orders`
   const order = useOrder(orderId)
+  // With very large text on a narrow phone, the lines scroll inside their panel.
+  const { attach: attachLines, props: linesScroll } = useScrollsSideways<HTMLDivElement>('Items', [
+    order.data,
+  ])
 
   if (order.isPending) {
     return (
@@ -139,13 +146,18 @@ export default function OrderDetailPage() {
 
   const data = order.data
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-      <BackLink to={back} label="Orders" />
-      <header className="flex flex-wrap items-center gap-3">
-        <h1 className="text-title-lg text-ink">Order {formatOrderNumber(data.orderNumber)}</h1>
-        <StatusChip status={data.status} />
-        {data.offlineRef ? <StatusChip status="sold_offline" /> : null}
-      </header>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 desk:gap-4">
+      <PageHeader
+        back={{ to: back, label: 'Orders' }}
+        title={`Order ${formatOrderNumber(data.orderNumber)}`}
+        meta={
+          <>
+            <StatusChip status={data.status} />
+            {data.offlineRef ? <StatusChip status="sold_offline" /> : null}
+          </>
+        }
+        actions={can('void') && data.status === 'completed' ? <VoidOrder order={data} /> : null}
+      />
 
       {data.offlineRef ? (
         <Banner
@@ -175,86 +187,82 @@ export default function OrderDetailPage() {
         />
       ) : null}
 
-      <section
-        aria-label="Items"
-        className="rounded-card border border-line bg-surface-raised p-5 shadow-soft"
-      >
-        <table className="w-full text-left">
-          <thead>
-            <tr className="text-label text-ink-muted">
-              <th scope="col" className="pb-2 font-normal">
-                Item
-              </th>
-              <th scope="col" className="pb-2 text-right font-normal">
-                Qty
-              </th>
-              <th scope="col" className="pb-2 text-right font-normal">
-                Total
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {data.lines.map((line) => (
-              <tr key={line.itemId} className="align-top">
-                <td className="py-2 pr-3">
-                  <span className="block text-body text-ink">{line.name}</span>
-                  <span className="text-label font-normal text-ink-muted">
-                    <Money minor={line.unitPrice} currency={currency} /> each
-                  </span>
-                </td>
-                <td className="py-2 text-right text-body text-ink tabular-nums">{line.quantity}</td>
-                <td className="py-2 pl-3 text-right text-body text-ink">
-                  <Money minor={line.lineTotal} currency={currency} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr className="border-t-2 border-line">
-              <th scope="row" colSpan={2} className="pt-3 text-body font-semibold text-ink">
-                Total
-              </th>
-              <td className="pt-3 text-right">
-                <Money minor={data.total} currency={currency} className="text-title text-ink" />
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      </section>
+      {/* Desktop: what was sold on the left; the details and receipt beside it. */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] desk:gap-4">
+        <Panel title="Items">
+          <div ref={attachLines} {...linesScroll} className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="text-label text-ink-muted">
+                  <th scope="col" className="pb-2 font-normal">
+                    Item
+                  </th>
+                  <th scope="col" className="pb-2 text-right font-normal">
+                    Qty
+                  </th>
+                  <th scope="col" className="pb-2 text-right font-normal">
+                    Total
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line border-t border-line">
+                {data.lines.map((line) => (
+                  <tr key={line.itemId} className="align-top">
+                    <td className="py-2 pr-3">
+                      <span className="block text-body text-ink">{line.name}</span>
+                      <span className="text-label font-normal text-ink-muted">
+                        <Money minor={line.unitPrice} currency={currency} /> each
+                      </span>
+                    </td>
+                    <td className="py-2 text-right text-body text-ink tabular-nums">
+                      {line.quantity}
+                    </td>
+                    <td className="py-2 pl-3 text-right text-body text-ink">
+                      <Money minor={line.lineTotal} currency={currency} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-line">
+                  <th scope="row" colSpan={2} className="pt-3 text-body font-semibold text-ink">
+                    Total
+                  </th>
+                  <td className="pt-3 text-right">
+                    <Money minor={data.total} currency={currency} className="text-title text-ink" />
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </Panel>
 
-      <section
-        aria-label="Details"
-        className="rounded-card border border-line bg-surface-raised p-5 shadow-soft"
-      >
-        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Detail label="Time">{formatDateTime(new Date(data.createdAt), timezone)}</Detail>
-          {branchNameOf(branches, data.branchId) ? (
-            <Detail label="Branch">{branchNameOf(branches, data.branchId)}</Detail>
-          ) : null}
-          <Detail label="Taken by">{data.staffName}</Detail>
-          <Detail label="Payment">
-            {paymentMethodLabel(data.paymentMethod)}
-            {data.paymentReference ? ` · ${data.paymentReference}` : ''}
-          </Detail>
-          <Detail label="Payment confirmed by">{data.paymentConfirmedByName}</Detail>
-          {data.customerName ? <Detail label="Customer">{data.customerName}</Detail> : null}
-          {data.customerPhone ? <Detail label="Customer phone">{data.customerPhone}</Detail> : null}
-          {data.note ? <Detail label="Note">{data.note}</Detail> : null}
-        </dl>
-      </section>
+        <div className="flex min-w-0 flex-col gap-5 desk:gap-4">
+          <Panel title="Details">
+            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 desk:gap-3">
+              <Detail label="Time">{formatDateTime(new Date(data.createdAt), timezone)}</Detail>
+              {branchNameOf(branches, data.branchId) ? (
+                <Detail label="Branch">{branchNameOf(branches, data.branchId)}</Detail>
+              ) : null}
+              <Detail label="Taken by">{data.staffName}</Detail>
+              <Detail label="Payment">
+                {paymentMethodLabel(data.paymentMethod)}
+                {data.paymentReference ? ` · ${data.paymentReference}` : ''}
+              </Detail>
+              <Detail label="Payment confirmed by">{data.paymentConfirmedByName}</Detail>
+              {data.customerName ? <Detail label="Customer">{data.customerName}</Detail> : null}
+              {data.customerPhone ? (
+                <Detail label="Customer phone">{data.customerPhone}</Detail>
+              ) : null}
+              {data.note ? <Detail label="Note">{data.note}</Detail> : null}
+            </dl>
+          </Panel>
 
-      <section aria-labelledby="receipt-title" className="flex flex-col gap-3">
-        <h2 id="receipt-title" className="text-title text-ink">
-          Receipt
-        </h2>
-        <ReceiptActions order={data} />
-      </section>
-
-      {can('void') && data.status === 'completed' ? (
-        <div>
-          <VoidOrder order={data} />
+          <Panel title="Receipt">
+            <ReceiptActions order={data} />
+          </Panel>
         </div>
-      ) : null}
+      </div>
     </div>
   )
 }

@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/Skeleton'
 import { useToast } from '@/components/toast-context'
 import { useBranches } from '@/features/branches/api'
 import { useBusinessSettings } from '@/features/business/api'
+import { cn } from '@/lib/cn'
 import { logger } from '@/lib/logger'
 import { readStored, writeStored } from '@/lib/storage'
 import { RECEIPT_OUTPUTS, receiptPng, shareOrDownload, type ReceiptOutput } from './output'
@@ -30,11 +31,16 @@ function savedPaper(): Paper {
 
 const ICONS = { share: Share2, download_pdf: FileDown, download_image: ImageDown } as const
 
+interface LayoutProps {
+  /** 'wide': Share and WhatsApp side by side from tablet size up. */
+  layout?: 'stack' | 'wide'
+}
+
 /**
  * Share, download, WhatsApp and print for one order's receipt. Receipts exist
  * only for confirmed orders (payment ticked); a voided order's carries a VOID mark.
  */
-export function ReceiptActions({ order }: { order: Order }) {
+export function ReceiptActions({ order, layout }: { order: Order } & LayoutProps) {
   const settings = useBusinessSettings()
   // The branch is printed only for a business with more than one; until the
   // list loads (or if it can't), the receipt is made without it.
@@ -64,16 +70,23 @@ export function ReceiptActions({ order }: { order: Order }) {
     <Actions
       receipt={buildReceipt(order, settings.data, branches.data ?? [])}
       currencyCode={settings.data.currencyCode}
+      layout={layout}
     />
   )
 }
 
 /** The same actions for a receipt made on the phone, for example an offline sale. */
-export function ReceiptActionsFor(props: { receipt: ReceiptData; currencyCode: string }) {
+export function ReceiptActionsFor(
+  props: { receipt: ReceiptData; currencyCode: string } & LayoutProps,
+) {
   return <Actions {...props} />
 }
 
-function Actions({ receipt, currencyCode }: { receipt: ReceiptData; currencyCode: string }) {
+function Actions({
+  receipt,
+  currencyCode,
+  layout = 'stack',
+}: { receipt: ReceiptData; currencyCode: string } & LayoutProps) {
   const toast = useToast()
   const [busy, setBusy] = useState<ReceiptOutput['id'] | null>(null)
   const [paperOpen, setPaperOpen] = useState(false)
@@ -118,27 +131,29 @@ function Actions({ receipt, currencyCode }: { receipt: ReceiptData; currencyCode
 
   return (
     <div className="flex w-full flex-col gap-3">
-      {share ? (
-        <Button
-          size="lg"
-          fullWidth
-          onClick={() => void run(share)}
-          loading={busy === 'share'}
-          loadingLabel="Preparing…"
-          leadingIcon={<Share2 aria-hidden="true" className="icon" />}
+      <div className={cn('flex flex-col gap-3', layout === 'wide' && 'sm:grid sm:grid-cols-2')}>
+        {share ? (
+          <Button
+            size="lg"
+            fullWidth
+            onClick={() => void run(share)}
+            loading={busy === 'share'}
+            loadingLabel="Preparing…"
+            leadingIcon={<Share2 aria-hidden="true" className="icon" />}
+          >
+            {share.label}
+          </Button>
+        ) : null}
+        <a
+          href={whatsAppUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-(--tb-control-lg) w-full items-center justify-center gap-2 rounded-control border border-line-control bg-surface-raised px-4 text-body font-semibold text-ink transition-colors duration-150 hover:bg-surface-sunken desk:gap-1.5"
         >
-          {share.label}
-        </Button>
-      ) : null}
-      <a
-        href={whatsAppUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-control border border-line-control bg-surface-raised px-4 text-body font-semibold text-ink transition-colors duration-150 hover:bg-surface-sunken"
-      >
-        <MessageCircle aria-hidden="true" className="icon" />
-        {number ? 'Send on WhatsApp' : 'Share on WhatsApp'}
-      </a>
+          <MessageCircle aria-hidden="true" className="icon" />
+          {number ? 'Send on WhatsApp' : 'Share on WhatsApp'}
+        </a>
+      </div>
       <div className="grid grid-cols-3 gap-2">
         {downloads.map((output) => {
           const Icon = ICONS[output.id]

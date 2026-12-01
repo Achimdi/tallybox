@@ -1,8 +1,9 @@
 import { ChevronRight } from 'lucide-react'
-import { Fragment, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { Fragment, type MouseEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { cn } from '@/lib/cn'
-import { useMediaQuery, WIDE_SCREEN } from '@/lib/useMediaQuery'
+import { DESKTOP_SCREEN, useMediaQuery, WIDE_SCREEN } from '@/lib/useMediaQuery'
+import { useScrollsSideways } from '@/lib/useScrollsSideways'
 import { ListGroup } from './ListItem'
 
 export interface Column<Row> {
@@ -26,6 +27,11 @@ interface DataTableProps<Row> {
   rowHref?: (row: Row) => string
   /** How one row looks on phones: the list rows the screen uses today. */
   mobileRow?: (row: Row) => ReactNode
+  /**
+   * Where the table takes over from the rows: tablets ('md', the default) or
+   * desktops ('lg'), for lists whose rows say more than a tablet's columns can.
+   */
+  tableFrom?: 'md' | 'lg'
   className?: string
 }
 
@@ -33,7 +39,7 @@ const FROM = { lg: 'hidden lg:table-cell', xl: 'hidden xl:table-cell' } as const
 
 /**
  * A list as a table on tablets and desktops (columns, figures right-aligned),
- * and as the familiar list rows on phones. Only one of the two is ever in
+ * and as the familiar list rows on phones (or below `tableFrom`). Only one of the two is ever in
  * the page, so screen readers and tests find each row once.
  */
 export function DataTable<Row>({
@@ -43,22 +49,16 @@ export function DataTable<Row>({
   rowKey,
   rowHref,
   mobileRow,
+  tableFrom = 'md',
   className,
 }: DataTableProps<Row>) {
-  const wide = useMediaQuery(WIDE_SCREEN)
+  const wide = useMediaQuery(tableFrom === 'lg' ? DESKTOP_SCREEN : WIDE_SCREEN)
   const navigate = useNavigate()
   // A table wider than its frame scrolls sideways; keyboards must reach that too.
-  const frame = useRef<HTMLDivElement>(null)
-  const [scrolls, setScrolls] = useState(false)
-  useEffect(() => {
-    const element = frame.current
-    if (!element || typeof ResizeObserver === 'undefined') return
-    const check = () => setScrolls(element.scrollWidth > element.clientWidth + 1)
-    check()
-    const observer = new ResizeObserver(check)
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [wide, rows.length])
+  const { attach, props: scrollProps } = useScrollsSideways<HTMLDivElement>(caption, [
+    wide,
+    rows.length,
+  ])
 
   if (!wide && mobileRow) {
     return (
@@ -78,10 +78,8 @@ export function DataTable<Row>({
 
   return (
     <div
-      ref={frame}
-      {...(scrolls
-        ? { tabIndex: 0, role: 'region', 'aria-label': `${caption}, scrolls sideways` }
-        : {})}
+      ref={attach}
+      {...scrollProps}
       className={cn(
         'min-w-0 overflow-x-auto rounded-card border border-line bg-surface-raised',
         className,
@@ -96,7 +94,7 @@ export function DataTable<Row>({
                 key={column.key}
                 scope="col"
                 className={cn(
-                  'h-10 px-4 font-medium whitespace-nowrap desk:h-9',
+                  'h-10 px-4 font-medium whitespace-nowrap desk:h-9 desk:px-3',
                   column.align === 'right' && 'text-right',
                   column.from && FROM[column.from],
                   column.className,
@@ -128,7 +126,7 @@ export function DataTable<Row>({
                   <td
                     key={column.key}
                     className={cn(
-                      'h-(--tb-row) px-4 py-2 align-middle',
+                      'h-(--tb-row) px-4 py-2 align-middle desk:px-3',
                       column.align === 'right' && 'text-right tabular-nums',
                       column.from && FROM[column.from],
                       column.className,

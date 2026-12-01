@@ -48,7 +48,7 @@ export function ItemCard({
   const body = (
     <>
       <span className="flex items-start justify-between gap-2">
-        <span className="line-clamp-2 text-body font-semibold text-ink">
+        <span className="line-clamp-2 text-body font-semibold text-ink desk:line-clamp-3">
           {readOnly ? null : <span className="sr-only">Add</span>} {name}
         </span>
         {inCart > 0 ? (
@@ -58,7 +58,11 @@ export function ItemCard({
           </span>
         ) : null}
       </span>
-      <Money minor={price} currency={currency} className="text-body-lg font-bold text-ink" />
+      <Money
+        minor={price}
+        currency={currency}
+        className="text-body-lg font-bold text-ink desk:font-semibold"
+      />
       <span className="mt-auto flex min-h-6 flex-wrap items-center justify-between gap-x-2 gap-y-1">
         {status === null || status === 'in_stock' ? (
           <span className="text-label font-normal text-ink-muted tabular-nums">{label}</span>
@@ -71,6 +75,8 @@ export function ItemCard({
 
   const classes = cn(
     'flex min-h-32 w-full flex-col gap-1.5 rounded-card border border-line bg-surface-raised p-4 text-left shadow-soft',
+    // Smaller on desktops with a mouse, so more items fit on the screen.
+    'desk:min-h-24 desk:gap-1 desk:p-3',
     className,
   )
 

@@ -1,8 +1,12 @@
 import { ReceiptText } from 'lucide-react'
 import { useState } from 'react'
+import type { Order } from '@/api/types'
 import { ButtonLink } from '@/components/Button'
-import { ListGroup, ListItem } from '@/components/ListItem'
+import { DataTable } from '@/components/DataTable'
+import { ListItem } from '@/components/ListItem'
 import { Money } from '@/components/Money'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
 import { SkeletonList } from '@/components/Skeleton'
 import { EmptyState, ErrorState } from '@/components/states'
 import { StatusChip } from '@/components/StatusChip'
@@ -14,6 +18,7 @@ import { formatTime } from '@/lib/dates'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
 import { useHeldOrders, useMyOrders } from './api'
 import { HeldOrdersList, itemCount } from './HeldOrdersList'
+import { OrderTotal } from './OrderTotal'
 import { portalBase } from './portal'
 
 type Tab = 'today' | 'held'
@@ -32,35 +37,87 @@ export default function MyOrdersPage() {
   const [tab, setTab] = useState<Tab>('today')
   const online = useOnlineStatus()
 
+  const time = (order: Order) => formatTime(new Date(order.createdAt), timezone)
+
   const todayContent =
     orders.isPending && !online ? (
-      <div className="rounded-card border border-line bg-surface-raised">
+      <Panel>
         <EmptyState
           title="You're offline"
           description="Recorded orders show here when you reconnect. Sales made offline are listed above."
         />
-      </div>
+      </Panel>
     ) : orders.isPending ? (
       <SkeletonList rows={4} label="Loading orders" />
     ) : orders.isError ? (
-      <div className="rounded-card border border-line bg-surface-raised">
+      <Panel>
         <ErrorState error={orders.error} onRetry={() => void orders.refetch()} />
-      </div>
+      </Panel>
     ) : orders.data.length === 0 ? (
-      <div className="rounded-card border border-line bg-surface-raised">
+      <Panel>
         <EmptyState
           title="No orders yet today"
           action={<ButtonLink to={`${base}/new-order`}>New order</ButtonLink>}
         />
-      </div>
+      </Panel>
     ) : (
-      <ListGroup>
-        {orders.data.map((order) => (
+      <DataTable
+        caption="Today's orders"
+        rows={orders.data}
+        rowKey={(order) => order.id}
+        rowHref={(order) => `${base}/orders/${order.id}`}
+        tableFrom="lg"
+        columns={[
+          {
+            key: 'number',
+            header: 'Order',
+            className: 'whitespace-nowrap',
+            cell: (order) => formatOrderNumber(order.orderNumber),
+          },
+          {
+            key: 'time',
+            header: 'Time',
+            className: 'whitespace-nowrap text-ink-muted',
+            cell: time,
+          },
+          {
+            key: 'items',
+            header: 'Items',
+            from: 'lg',
+            className: 'whitespace-nowrap text-ink-muted',
+            cell: (order) => itemCount(order.lines),
+          },
+          {
+            key: 'payment',
+            header: 'Payment',
+            className: 'whitespace-nowrap',
+            cell: (order) => paymentMethodLabel(order.paymentMethod),
+          },
+          {
+            key: 'customer',
+            header: 'Customer',
+            from: 'lg',
+            className: 'text-ink-muted',
+            cell: (order) => order.customerName ?? '—',
+          },
+          {
+            key: 'status',
+            header: 'Status',
+            cell: (order) => <StatusChip status={order.status} />,
+          },
+          {
+            key: 'total',
+            header: 'Total',
+            align: 'right',
+            className: 'whitespace-nowrap',
+            cell: (order) => <OrderTotal order={order} currency={currency} />,
+          },
+        ]}
+        mobileRow={(order) => (
           <ListItem
-            key={order.id}
             to={`${base}/orders/${order.id}`}
             leading={<ReceiptText aria-hidden="true" className="icon" />}
-            title={`${formatOrderNumber(order.orderNumber)} · ${formatTime(new Date(order.createdAt), timezone)}`}
+            title={`${formatOrderNumber(order.orderNumber)} · ${time(order)}`}
             subtitle={[
               itemCount(order.lines),
               paymentMethodLabel(order.paymentMethod),
@@ -76,13 +133,13 @@ export default function MyOrdersPage() {
               )
             }
           />
-        ))}
-      </ListGroup>
+        )}
+      />
     )
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-title-lg text-ink">My orders</h1>
+      <PageHeader title="My orders" />
       <PendingSalesList />
       <Tabs
         label="Orders"

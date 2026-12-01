@@ -7,6 +7,7 @@ import { Button } from '@/components/Button'
 import { CheckboxField } from '@/components/CheckboxField'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { FilterChips } from '@/components/FilterChips'
+import { IconButton } from '@/components/IconButton'
 import { Money } from '@/components/Money'
 import { QuantityStepper } from '@/components/QuantityStepper'
 import { TextField } from '@/components/TextField'
@@ -24,6 +25,7 @@ import { describeSupplyShortfall } from '@/domain/supplies'
 import { useSessionUser } from '@/features/auth/session'
 import { addPendingSale, nextOfflineRef } from '@/features/offline/offlineStore'
 import { offlineInputFromCart } from '@/features/offline/offlineSale'
+import { cn } from '@/lib/cn'
 import { AppError, toAppError } from '@/lib/errors'
 import { formatMoney } from '@/lib/money'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
@@ -46,10 +48,15 @@ interface CartPanelProps {
   branchId: string | null
   /** Called after confirming or holding, for example to close the cart sheet. */
   onDone?: () => void
+  /**
+   * The desktop side panel: the total, payment and the buttons stay pinned at
+   * the foot of the panel while the lines scroll above them.
+   */
+  pinned?: boolean
 }
 
 /** The cart, the payment details, and the Hold and Confirm buttons. */
-export function CartPanel({ items, supplies, branchId, onDone }: CartPanelProps) {
+export function CartPanel({ items, supplies, branchId, onDone, pinned = false }: CartPanelProps) {
   const user = useSessionUser()
   const currency = user.currencyCode ?? 'NGN'
   const navigate = useNavigate()
@@ -183,7 +190,7 @@ export function CartPanel({ items, supplies, branchId, onDone }: CartPanelProps)
 
   if (empty) {
     return (
-      <div className="flex flex-col items-center gap-2 py-8 text-center">
+      <div className={cn('flex flex-col items-center gap-2 py-8 text-center', pinned && 'px-4')}>
         <p className="text-body font-semibold text-ink">The cart is empty</p>
         <p className="text-label font-normal text-ink-muted">Tap an item to add it.</p>
       </div>
@@ -194,194 +201,231 @@ export function CartPanel({ items, supplies, branchId, onDone }: CartPanelProps)
   const unavailableNames = error?.details?.names as string[] | undefined
   const referenceLabel = cart.paymentMethod ? REFERENCE_LABEL[cart.paymentMethod] : null
 
-  return (
-    <div className="flex flex-col gap-5">
-      {cart.heldOrderId ? (
-        <Banner
-          tone="info"
-          title="Resumed from a held order"
-          description="Confirming it removes the hold."
-        />
-      ) : null}
-
-      {error?.code === 'insufficient_stock' && problems?.length ? (
-        <Banner
-          tone="error"
-          title={describeStockProblems(problems)}
-          description="Stock changed while you were selling. Lower the quantity or remove an item, then confirm again."
-        />
-      ) : error?.code === 'item_unavailable' && unavailableNames ? (
-        <Banner
-          tone="error"
-          title={`No longer sold: ${unavailableNames.join(', ')}`}
-          description="Remove it from the cart, then confirm again."
-        />
-      ) : (
-        <ErrorBanner error={error} />
-      )}
-
-      {!error && stock.supplyShortfalls.length > 0 ? (
-        <Banner
-          tone="warning"
-          title={stock.supplyShortfalls.map(describeSupplyShortfall).join(' ')}
-          description="You can still confirm. The count stops at 0; record a restock when more arrive."
-        />
-      ) : null}
-
-      <section aria-label="Cart" className="flex flex-col gap-3">
-        <ul className="flex flex-col divide-y divide-line">
-          {lines.map((line) => (
-            <li key={line.itemId} className="flex flex-col gap-2 py-3 first:pt-0">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 flex-col">
-                  <span className="text-body font-medium text-ink">
-                    {line.item?.name ?? 'Removed item'}
-                  </span>
-                  {line.item ? (
-                    <span className="text-label font-normal text-ink-muted">
-                      <Money minor={line.item.price} currency={currency} /> each
-                    </span>
-                  ) : null}
-                  {line.problem === 'short' ? (
-                    <span className="text-label font-semibold text-error-strong">
-                      Only {line.ownLeft ?? 0} left
-                    </span>
-                  ) : line.problem === 'unavailable' ? (
-                    <span className="text-label font-semibold text-error-strong">
-                      No longer sold
-                    </span>
-                  ) : null}
-                </div>
-                <Money
-                  minor={line.lineTotal}
-                  currency={currency}
-                  className="text-body font-semibold text-ink"
-                />
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <QuantityStepper
-                  label={`Quantity of ${line.item?.name ?? 'item'}`}
-                  value={line.quantity}
-                  min={1}
-                  max={Math.max(capOrMax(stock.capFor(line.itemId)), line.quantity)}
-                  onChange={(quantity) => setQuantity(line.itemId, quantity)}
-                />
-                <Button
-                  variant="ghost"
-                  onClick={() => setQuantity(line.itemId, 0)}
-                  aria-label={`Remove ${line.item?.name ?? 'item'}`}
-                  leadingIcon={<Trash2 aria-hidden="true" className="icon" />}
-                >
-                  Remove
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-        <div className="flex items-center justify-between border-t-2 border-line pt-3">
-          <span className="text-body font-semibold text-ink">
-            Total · {cartCount(cart.lines)} {cartCount(cart.lines) === 1 ? 'item' : 'items'}
-          </span>
-          <Money minor={total} currency={currency} className="text-title-lg text-ink" />
-        </div>
-      </section>
-
-      <details className="group rounded-control border border-line bg-surface-raised">
-        <summary className="flex min-h-12 cursor-pointer items-center px-4 text-label text-ink">
-          Customer details (optional)
-          {cart.customerName ? (
-            <span className="ml-2 font-normal text-ink-muted">· {cart.customerName}</span>
-          ) : null}
-        </summary>
-        <div className="flex flex-col gap-3 px-4 pb-4">
-          <TextField
-            label="Customer name"
-            autoComplete="off"
-            maxLength={ORDER_LIMITS.customerNameMax}
-            value={cart.customerName}
-            onChange={(event) => setFields({ customerName: event.target.value })}
-          />
-          <TextField
-            label="Customer phone"
-            type="tel"
-            inputMode="tel"
-            autoComplete="off"
-            maxLength={ORDER_LIMITS.customerPhoneMax}
-            hint="Used to send the receipt on WhatsApp."
-            value={cart.customerPhone}
-            onChange={(event) => setFields({ customerPhone: event.target.value })}
-          />
-          <TextField
-            label="Note"
-            autoComplete="off"
-            maxLength={ORDER_LIMITS.noteMax}
-            value={cart.note}
-            onChange={(event) => setFields({ note: event.target.value })}
-          />
-        </div>
-      </details>
-
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1.5 text-label text-ink">How did the customer pay?</legend>
-        <FilterChips
-          label="Payment method"
-          options={PAYMENT_METHODS}
-          value={cart.paymentMethod ?? ('' as PaymentMethod)}
-          onChange={(paymentMethod) => setFields({ paymentMethod })}
-        />
-      </fieldset>
-
-      {referenceLabel ? (
-        <TextField
-          label={referenceLabel}
-          autoComplete="off"
-          maxLength={ORDER_LIMITS.paymentReferenceMax}
-          optional
-          hint="Helps match the payment later."
-          value={cart.paymentReference}
-          onChange={(event) => setFields({ paymentReference: event.target.value })}
-        />
-      ) : null}
-
-      <CheckboxField
-        label="Payment received"
-        description="Tick only after checking the money has really arrived."
-        checked={cart.paymentConfirmed}
-        onChange={(paymentConfirmed) => setFields({ paymentConfirmed })}
-        disabled={hasProblems}
-        emphasis
+  const errorBanner =
+    error?.code === 'insufficient_stock' && problems?.length ? (
+      <Banner
+        tone="error"
+        title={describeStockProblems(problems)}
+        description="Stock changed while you were selling. Lower the quantity or remove an item, then confirm again."
       />
+    ) : error?.code === 'item_unavailable' && unavailableNames ? (
+      <Banner
+        tone="error"
+        title={`No longer sold: ${unavailableNames.join(', ')}`}
+        description="Remove it from the cart, then confirm again."
+      />
+    ) : (
+      <ErrorBanner error={error} />
+    )
 
-      <div className="flex flex-col-reverse gap-3">
-        <Button
-          variant="secondary"
-          onClick={() => void hold()}
-          loading={saveHeld.isPending}
-          loadingLabel="Holding…"
-          disabled={!online || busy}
-          leadingIcon={<CirclePause aria-hidden="true" className="icon" />}
-        >
-          Hold order
-        </Button>
-        <Button
-          size="lg"
-          onClick={() => setConfirming(true)}
-          disabled={!canConfirm}
-          leadingIcon={<CircleCheckBig aria-hidden="true" className="icon" />}
-          fullWidth
-        >
-          Confirm order
-        </Button>
+  const totalRow = (
+    <div
+      className={cn(
+        'flex flex-wrap items-baseline justify-between gap-x-3',
+        !pinned && 'border-t-2 border-line pt-3',
+      )}
+    >
+      <span className="text-body font-semibold text-ink">
+        Total · {cartCount(cart.lines)} {cartCount(cart.lines) === 1 ? 'item' : 'items'}
+      </span>
+      <Money minor={total} currency={currency} className="text-title-lg text-ink" />
+    </div>
+  )
+
+  return (
+    <div className={cn('flex flex-col', !pinned && 'gap-5')}>
+      <div className={cn('flex flex-col gap-5', pinned && 'gap-4 px-4 pt-2 pb-4')}>
+        {cart.heldOrderId ? (
+          <Banner
+            tone="info"
+            title="Resumed from a held order"
+            description="Confirming it removes the hold."
+          />
+        ) : null}
+
+        {!error && stock.supplyShortfalls.length > 0 ? (
+          <Banner
+            tone="warning"
+            title={stock.supplyShortfalls.map(describeSupplyShortfall).join(' ')}
+            description="You can still confirm. The count stops at 0; record a restock when more arrive."
+          />
+        ) : null}
+
+        <section aria-label="Cart" className="flex flex-col gap-3">
+          <ul className="flex flex-col divide-y divide-line">
+            {lines.map((line) => {
+              const name = line.item?.name ?? 'item'
+              return (
+                <li
+                  key={line.itemId}
+                  className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 desk:gap-1.5 desk:py-2.5"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="min-w-0 text-body font-medium break-words text-ink">
+                      {line.item?.name ?? 'Removed item'}
+                    </span>
+                    <Money
+                      minor={line.lineTotal}
+                      currency={currency}
+                      className="shrink-0 text-body font-semibold text-ink"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                    <div className="flex min-w-0 flex-col">
+                      {line.item ? (
+                        <span className="text-label font-normal text-ink-muted">
+                          <Money minor={line.item.price} currency={currency} /> each
+                        </span>
+                      ) : null}
+                      {line.problem === 'short' ? (
+                        <span className="text-label font-semibold text-error-strong">
+                          Only {line.ownLeft ?? 0} left
+                        </span>
+                      ) : line.problem === 'unavailable' ? (
+                        <span className="text-label font-semibold text-error-strong">
+                          No longer sold
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="ml-auto flex items-center gap-1">
+                      <QuantityStepper
+                        label={`Quantity of ${name}`}
+                        value={line.quantity}
+                        min={1}
+                        max={Math.max(capOrMax(stock.capFor(line.itemId)), line.quantity)}
+                        onChange={(quantity) => setQuantity(line.itemId, quantity)}
+                      />
+                      <IconButton
+                        label={`Remove ${name}`}
+                        icon={Trash2}
+                        onClick={() => setQuantity(line.itemId, 0)}
+                      />
+                    </div>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+          {pinned ? null : totalRow}
+        </section>
+
+        <details className="group rounded-control border border-line bg-surface-raised">
+          <summary className="flex min-h-(--tb-control) cursor-pointer items-center px-4 text-label text-ink desk:px-3">
+            Customer details (optional)
+            {cart.customerName ? (
+              <span className="ml-2 font-normal text-ink-muted">· {cart.customerName}</span>
+            ) : null}
+          </summary>
+          <div className="flex flex-col gap-3 px-4 pb-4 desk:px-3 desk:pb-3">
+            <TextField
+              label="Customer name"
+              autoComplete="off"
+              maxLength={ORDER_LIMITS.customerNameMax}
+              value={cart.customerName}
+              onChange={(event) => setFields({ customerName: event.target.value })}
+            />
+            <TextField
+              label="Customer phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
+              maxLength={ORDER_LIMITS.customerPhoneMax}
+              hint="Used to send the receipt on WhatsApp."
+              value={cart.customerPhone}
+              onChange={(event) => setFields({ customerPhone: event.target.value })}
+            />
+            <TextField
+              label="Note"
+              autoComplete="off"
+              maxLength={ORDER_LIMITS.noteMax}
+              value={cart.note}
+              onChange={(event) => setFields({ note: event.target.value })}
+            />
+          </div>
+        </details>
       </div>
-      {!cart.paymentConfirmed && cart.paymentMethod ? (
-        <p className="text-center text-label font-normal text-ink-muted">
-          Confirm unlocks once &quot;Payment received&quot; is ticked.
-        </p>
-      ) : !cart.paymentMethod ? (
-        <p className="text-center text-label font-normal text-ink-muted">
-          Choose how the customer paid.
-        </p>
-      ) : null}
+
+      <div
+        className={cn(
+          'flex flex-col gap-5',
+          // Pinned only where the screen is tall enough to leave room for the lines.
+          pinned &&
+            'bottom-0 gap-3 border-t border-line bg-surface-raised p-4 desk:gap-2.5 [@media(min-height:36rem)]:sticky',
+        )}
+      >
+        {errorBanner}
+        {pinned ? totalRow : null}
+
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1.5 text-label text-ink">How did the customer pay?</legend>
+          <FilterChips
+            label="Payment method"
+            options={PAYMENT_METHODS}
+            value={cart.paymentMethod ?? ('' as PaymentMethod)}
+            onChange={(paymentMethod) => setFields({ paymentMethod })}
+          />
+        </fieldset>
+
+        {referenceLabel ? (
+          <TextField
+            label={referenceLabel}
+            autoComplete="off"
+            maxLength={ORDER_LIMITS.paymentReferenceMax}
+            optional
+            hint="Helps match the payment later."
+            value={cart.paymentReference}
+            onChange={(event) => setFields({ paymentReference: event.target.value })}
+          />
+        ) : null}
+
+        <CheckboxField
+          label="Payment received"
+          description="Tick only after checking the money has really arrived."
+          checked={cart.paymentConfirmed}
+          onChange={(paymentConfirmed) => setFields({ paymentConfirmed })}
+          disabled={hasProblems}
+          emphasis
+        />
+
+        <div
+          className={cn(
+            'flex flex-col-reverse gap-3',
+            // Side by side in the desktop panel, Confirm on the right.
+            pinned && 'grid grid-cols-[auto_minmax(0,1fr)] gap-2',
+          )}
+        >
+          <Button
+            variant="secondary"
+            onClick={() => void hold()}
+            loading={saveHeld.isPending}
+            loadingLabel="Holding…"
+            disabled={!online || busy}
+            leadingIcon={<CirclePause aria-hidden="true" className="icon" />}
+            // As tall as Confirm when the two sit side by side.
+            className={cn(pinned && 'min-h-(--tb-control-lg)')}
+          >
+            Hold order
+          </Button>
+          <Button
+            size="lg"
+            onClick={() => setConfirming(true)}
+            disabled={!canConfirm}
+            leadingIcon={<CircleCheckBig aria-hidden="true" className="icon" />}
+            fullWidth
+          >
+            Confirm order
+          </Button>
+        </div>
+        {!cart.paymentConfirmed && cart.paymentMethod ? (
+          <p className="text-center text-label font-normal text-ink-muted">
+            Confirm unlocks once &quot;Payment received&quot; is ticked.
+          </p>
+        ) : !cart.paymentMethod ? (
+          <p className="text-center text-label font-normal text-ink-muted">
+            Choose how the customer paid.
+          </p>
+        ) : null}
+      </div>
 
       <ConfirmDialog
         open={confirming}

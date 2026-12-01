@@ -14,7 +14,7 @@ import { PendingSalesNotice } from '@/features/offline/PendingSales'
 import { useGuardedSignOut } from '@/features/offline/useGuardedSignOut'
 import { cn } from '@/lib/cn'
 import { formatDate } from '@/lib/dates'
-import { useMediaQuery } from '@/lib/useMediaQuery'
+import { DESKTOP_SCREEN, useMediaQuery } from '@/lib/useMediaQuery'
 import { homePathFor, portalNavFor, profilePathFor, sidebarNavFor, type Portal } from '../paths'
 import { PageTransition } from './PageTransition'
 
@@ -23,9 +23,6 @@ const PORTAL_TITLE: Record<Portal, string> = {
   owner: 'Owner',
   admin: 'Tallybox admin',
 }
-
-/** Where the desktop sidebar takes over from the tablet rail (Tailwind's `lg`). */
-const DESKTOP = '(min-width: 1024px)'
 
 /** The page column: fluid, up to 1440px, with the same edges as the top bar. */
 const CONTAINER = 'mx-auto w-full max-w-[90rem] px-4 md:px-6 desk:px-8'
@@ -53,7 +50,7 @@ export function PortalLayout({ portal }: PortalLayoutProps) {
   const { signOut, dialog: signOutDialog } = useGuardedSignOut()
   const user = session.status === 'signed_in' ? session.user : null
   const items = portalNavFor(portal, user)
-  const desktop = useMediaQuery(DESKTOP)
+  const desktop = useMediaQuery(DESKTOP_SCREEN)
   const [collapsed, setCollapsed] = useState(readCollapsed)
   // Shops sell offline; the developer area has nothing to send.
   const sells = portal !== 'admin' && session.status === 'signed_in'

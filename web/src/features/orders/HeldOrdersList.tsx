@@ -10,6 +10,7 @@ import { EmptyState, ErrorState } from '@/components/states'
 import { useToast } from '@/components/toast-context'
 import { useSessionUser } from '@/features/auth/session'
 import { formatTime } from '@/lib/dates'
+import { cn } from '@/lib/cn'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
 import { useDiscardHeldOrder, useHeldOrders } from './api'
 import { branchNameOf, storeBranchChoice, useBranchChoice } from '@/features/branches/selection'
@@ -83,15 +84,21 @@ export function HeldOrdersList({ onResume }: { onResume?: () => void } = {}) {
     )
   } else {
     content = (
-      <ul className="flex flex-col gap-3">
+      <ul
+        className={cn(
+          'grid grid-cols-1 gap-3',
+          // On a page (not in the sheet), several cards fit side by side.
+          onResume === undefined && 'lg:grid-cols-2 2xl:grid-cols-3',
+        )}
+      >
         {held.data.map((hold) => (
           <li
             key={hold.id}
-            className="flex flex-col gap-3 rounded-card border border-line bg-surface-raised p-4 shadow-soft"
+            className="flex min-w-0 flex-col gap-3 rounded-card border border-line bg-surface-raised p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-start gap-3">
-                <CirclePause aria-hidden="true" className="mt-0.5 icon shrink-0 text-info" />
+                <CirclePause aria-hidden="true" className="mt-0.5 icon shrink-0 text-ink-muted" />
                 <div className="flex min-w-0 flex-col">
                   <span className="text-body font-medium break-words text-ink">
                     {hold.customerName ?? 'Held order'}
@@ -119,7 +126,7 @@ export function HeldOrdersList({ onResume }: { onResume?: () => void } = {}) {
                 className="shrink-0 font-semibold text-ink"
               />
             </div>
-            <div className="flex gap-3">
+            <div className="mt-auto flex gap-3 desk:gap-2">
               <Button onClick={() => askToResume(hold)} className="flex-1">
                 Resume
               </Button>

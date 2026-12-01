@@ -53,6 +53,8 @@ test('the owner screens fit a 260 px screen, and a 320 px one with large text', 
     for (const path of [
       '/owner/dashboard',
       '/owner/new-order',
+      '/owner/orders',
+      '/owner/orders/order-biz-sunrise-0',
       '/owner/reports',
       '/owner/settings',
       '/owner/branches',

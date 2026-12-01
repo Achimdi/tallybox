@@ -19,3 +19,6 @@ export function useMediaQuery(query: string): boolean {
 
 /** The tablet-and-up breakpoint used by the layouts (Tailwind's `md`). */
 export const WIDE_SCREEN = '(min-width: 768px)'
+
+/** Where the desktop layouts start (Tailwind's `lg`): the sidebar, the pinned cart. */
+export const DESKTOP_SCREEN = '(min-width: 1024px)'

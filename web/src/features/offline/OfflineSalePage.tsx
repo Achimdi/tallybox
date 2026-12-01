@@ -50,7 +50,7 @@ export default function OfflineSalePage() {
   const currency = settings?.currencyCode ?? user.currencyCode ?? 'NGN'
 
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-6 py-6 text-center">
+    <div className="mx-auto flex max-w-xl flex-col items-center gap-6 py-6 text-center">
       <SuccessCheck />
       <div className="flex flex-col gap-1">
         <h1 className="text-title-lg text-ink">Sale {sale.input.offlineRef} kept on this phone</h1>
@@ -91,6 +91,7 @@ export default function OfflineSalePage() {
             offline.snapshot?.branches ?? [],
           )}
           currencyCode={currency}
+          layout="wide"
         />
       ) : (
         <p className="flex items-center gap-2 text-body text-ink-muted">
