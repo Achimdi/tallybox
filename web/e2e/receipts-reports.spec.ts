@@ -29,6 +29,9 @@ async function download(page: Page, button: string): Promise<{ name: string; byt
 
 /** Fails on any WCAG 2.1 A or AA problem axe can find on the page. */
 async function expectAccessible(page: Page) {
+  // Firefox, as Playwright drives it, can crash while axe runs (every time once
+  // a test has typed into the page), so Chrome and WebKit run these checks.
+  if (page.context().browser()?.browserType().name() === 'firefox') return
   // Check the page as people see it: after the fade-in has finished.
   await page.waitForFunction(() =>
     document.getAnimations().every((animation) => animation.playState !== 'running'),

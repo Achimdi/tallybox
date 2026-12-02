@@ -21,14 +21,11 @@ async function signInKemi(page: Page) {
   await expect(page).not.toHaveURL(/\/login\//)
 }
 
-/**
- * Checks the page as people see it: after the fade-in (and any toast) has
- * finished. Firefox, as Playwright drives it, crashes while axe checks a page
- * with text boxes the test has typed into (on any form, not only these), so
- * those checks run in the other browsers only.
- */
-async function expectAccessible(page: Page, { typedIn = false } = {}) {
-  if (typedIn && page.context().browser()?.browserType().name() === 'firefox') return
+async function expectAccessible(page: Page) {
+  // Firefox, as Playwright drives it, can crash while axe runs (every time once
+  // a test has typed into the page), so Chrome and WebKit run these checks.
+  if (page.context().browser()?.browserType().name() === 'firefox') return
+  // Check the page as people see it: after the fade-in (and any toast) has finished.
   await page.waitForTimeout(600)
   await page.waitForFunction(() =>
     document.getAnimations().every((animation) => animation.playState !== 'running'),
@@ -84,7 +81,7 @@ test('stock leaves one branch when sent and reaches the other when received', as
     .click()
   await page.getByLabel('Quantity').fill('5')
   await page.getByLabel(/^Note/).fill('Weekend top-up')
-  await expectAccessible(page, { typedIn: true })
+  await expectAccessible(page)
   await page.getByRole('button', { name: 'Start transfer' }).click()
 
   await expect(page.getByRole('heading', { name: /Transfer TR-\d{4}/ })).toBeVisible()
@@ -105,7 +102,7 @@ test('stock leaves one branch when sent and reaches the other when received', as
   await lekki.getByRole('button', { name: 'Confirm receipt' }).click()
   await expect(lekki.getByText('Say what happened to the missing ones.')).toBeVisible()
   await lekki.getByLabel(/^What happened to the missing ones/).fill('One box was crushed')
-  await expectAccessible(lekki, { typedIn: true })
+  await expectAccessible(lekki)
   await lekki.getByRole('button', { name: 'Confirm receipt' }).click()
   await lekki.getByRole('alertdialog').getByRole('button', { name: 'Confirm receipt' }).click()
   await expect(lekki.getByText('Received', { exact: true }).first()).toBeVisible()
