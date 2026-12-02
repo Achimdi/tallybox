@@ -58,14 +58,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx -w web playwright install --with-deps chromium firefox webkit
-      - run: npm run test:e2e
+      # The browsers' own output is kept too, for the lines about a browser crashing.
+      - name: npm run test:e2e
+        shell: bash
+        env:
+          DEBUG: pw:browser
+        run: npm run test:e2e 2> >(tee web/browser-output.log >&2)
       # One annotation per failed test (readable without signing in to GitHub).
       - name: Summarise failed tests
         if: failure()
         working-directory: web
         run: |
           if [ -f test-results/e2e-results.json ]; then
-            node e2e/report-failures.mjs test-results/e2e-results.json
+            node e2e/report-failures.mjs test-results/e2e-results.json browser-output.log
           fi
       - uses: actions/upload-artifact@v7
         if: failure()
