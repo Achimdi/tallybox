@@ -25,6 +25,13 @@ const REQUIRED_UPDATE_TIMEOUT_MS = 10_000
  */
 export function UpdatePrompt() {
   const registrationRef = useRef<ServiceWorkerRegistration | undefined>(undefined)
+  // Whether an installed copy of the app opened this page. If not, this is the
+  // first install, and the service worker it installs is this same version,
+  // not an update (browsers can report it as one when a second page opens
+  // while the first install is still running, as on a slow connection).
+  const [installedBefore] = useState(
+    () => 'serviceWorker' in navigator && navigator.serviceWorker.controller !== null,
+  )
   const [status, setStatus] = useState<UpdateStatus>('current')
   const [dismissed, setDismissed] = useState(false)
   const [applying, setApplying] = useState(false)
@@ -120,7 +127,7 @@ export function UpdatePrompt() {
     )
   }
 
-  const updateWaiting = needRefresh || status === 'available'
+  const updateWaiting = (needRefresh && installedBefore) || status === 'available'
   if (!updateWaiting || dismissed) return null
 
   return (
