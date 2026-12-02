@@ -122,7 +122,13 @@ select bag_eq(
     -- Deleting archived items and supplies (owner)
     'delete_item',
     'delete_supply',
-    'rename_category'
+    'rename_category',
+    -- Stock transfers between branches
+    'create_transfer',
+    'dispatch_transfer',
+    'receive_transfer',
+    'cancel_transfer',
+    'transfer_branches'
   ],
   'signed-in users can run only the functions meant for them'
 );
