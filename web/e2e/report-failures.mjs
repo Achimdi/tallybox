@@ -2,19 +2,17 @@
 // failed test, with its last attempt's error and what the page showed then.
 // Annotations can be read without signing in to GitHub, and GitHub keeps only
 // the first ten of each step, so the reporter's own (one per attempt) can hide
-// later failures. Given the browsers' own output too, it adds one annotation
-// with any lines about a browser crashing.
+// later failures.
 //
-//   node e2e/report-failures.mjs test-results/e2e-results.json [browser.log]
+//   node e2e/report-failures.mjs test-results/e2e-results.json
 
 import { readFile } from 'node:fs/promises'
 
 const MAX_ANNOTATIONS = 9
 const MAX_ERROR_LINES = 30
 const MAX_PAGE_LINES = 60
-const MAX_CRASH_LINES = 30
 
-const [reportPath, browserLogPath] = process.argv.slice(2)
+const [reportPath] = process.argv.slice(2)
 const report = JSON.parse(await readFile(reportPath, 'utf8'))
 
 /** Colour codes from the terminal reporter make the text unreadable on GitHub. */
@@ -57,17 +55,6 @@ async function pageAtFailure(result) {
   return firstLines(kept.join('\n'), MAX_PAGE_LINES)
 }
 
-/** Lines of browser output about a crash. */
-function crashLinesOf(text) {
-  return plain(text)
-    .split('\n')
-    .filter((line) =>
-      /crash|abort|assert|out of memory|\boom\b|sigsegv|sigkill|sigabrt|killed|channel error/i.test(
-        line,
-      ),
-    )
-}
-
 const failures = []
 async function collect(suite, titles) {
   for (const spec of suite.specs ?? []) {
@@ -78,17 +65,12 @@ async function collect(suite, titles) {
       const messages = (last?.errors ?? []).map((error) => error.message)
       const error = messages.length > 0 ? messages.join('\n\n') : 'No error message'
       const page = await pageAtFailure(last)
-      // With DEBUG=pw:browser, the browser's own output lands in the test's stderr.
-      const crashes = crashLinesOf((last?.stderr ?? []).map((entry) => entry.text ?? '').join(''))
       failures.push({
         title: `[${test.projectName}] ${[...titles, spec.title].join(' › ')}`,
         file: spec.file,
         line: spec.line,
         message: [
           firstLines(plain(error), MAX_ERROR_LINES),
-          ...(crashes.length > 0
-            ? ['', 'Browser output:', firstLines(crashes.join('\n'), MAX_CRASH_LINES)]
-            : []),
           ...(page ? ['', 'The page then:', page] : []),
         ].join('\n'),
       })
@@ -112,20 +94,3 @@ for (const failure of failures.slice(0, MAX_ANNOTATIONS)) {
   )
 }
 for (const failure of failures.slice(MAX_ANNOTATIONS)) console.log(`Also failed: ${failure.title}`)
-
-if (browserLogPath) {
-  let log = ''
-  try {
-    log = await readFile(browserLogPath, 'utf8')
-  } catch {
-    // No browser output was kept.
-  }
-  const crashLines = crashLinesOf(log)
-  if (crashLines.length > 0) {
-    console.log(
-      `::error title=Browser output about crashes (${crashLines.length} lines)::${escapeData(
-        firstLines(crashLines.join('\n'), MAX_CRASH_LINES),
-      )}`,
-    )
-  }
-}
