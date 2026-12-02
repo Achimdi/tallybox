@@ -9,8 +9,10 @@ import {
   CloudAlert,
   CloudUpload,
   DoorClosed,
+  PackageCheck,
   PackageX,
   Star,
+  Truck,
   WifiOff,
   TriangleExclamationPoint,
   type LucideIcon,
@@ -41,6 +43,11 @@ export type ChipStatus =
   | 'ending_soon'
   | 'access_ended'
   | 'open_ended'
+  // Stock transfers
+  | 'transfer_pending'
+  | 'in_transit'
+  | 'received'
+  | 'transfer_cancelled'
   // Activation codes
   | 'unused'
   | 'used'
@@ -77,6 +84,11 @@ const STYLES: Record<ChipStatus, ChipStyle> = {
   ending_soon: { label: 'Ending soon', icon: CalendarClock, className: CAUTION },
   access_ended: { label: 'Access ended', icon: CalendarX, className: BAD },
   open_ended: { label: 'Open-ended', icon: InfinityIcon, className: GOOD },
+  transfer_pending: { label: 'Pending', icon: Clock, className: WAITING },
+  // On its way: someone at the receiving branch has something to do.
+  in_transit: { label: 'In transit', icon: Truck, className: CAUTION },
+  received: { label: 'Received', icon: PackageCheck, className: GOOD },
+  transfer_cancelled: { label: 'Cancelled', icon: Ban, className: WAITING },
   unused: { label: 'Unused', icon: Clock, className: WAITING },
   used: { label: 'Used', icon: CircleCheck, className: GOOD },
   revoked: { label: 'Revoked', icon: Ban, className: BAD },

@@ -44,6 +44,9 @@ const CategoriesPage = lazy(() => import('@/features/items/CategoriesPage'))
 const RestockPage = lazy(() => import('@/features/stock/RestockPage'))
 const AdjustStockPage = lazy(() => import('@/features/stock/AdjustStockPage'))
 const LedgerPage = lazy(() => import('@/features/stock/LedgerPage'))
+const TransfersPage = lazy(() => import('@/features/transfers/TransfersPage'))
+const NewTransferPage = lazy(() => import('@/features/transfers/NewTransferPage'))
+const TransferDetailPage = lazy(() => import('@/features/transfers/TransferDetailPage'))
 const StaffListPage = lazy(() => import('@/features/staff/StaffListPage'))
 const StaffDetailPage = lazy(() => import('@/features/staff/StaffDetailPage'))
 const CreateStaffPage = lazy(() => import('@/features/staff/CreateStaffPage'))
@@ -290,6 +293,30 @@ export const routes: RouteObject[] = [
                 element: (
                   <Allow action="view_stock">
                     <LedgerPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'transfers',
+                element: (
+                  <Allow action="view_stock">
+                    <TransfersPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'transfers/new',
+                element: (
+                  <Allow action="stock">
+                    <NewTransferPage />
+                  </Allow>
+                ),
+              },
+              {
+                path: 'transfers/:transferId',
+                element: (
+                  <Allow action="view_stock">
+                    <TransferDetailPage />
                   </Allow>
                 ),
               },

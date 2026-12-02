@@ -9,6 +9,7 @@ import { staffRoleLabel } from '@/domain/permissions'
 import { useSession, type SessionUser } from '@/features/auth/session'
 import { useBranches } from '@/features/branches/api'
 import { useBusinessSettings } from '@/features/business/api'
+import { useShowTransfers } from '@/features/transfers/api'
 import { OfflineSync } from '@/features/offline/OfflineSync'
 import { PendingSalesNotice } from '@/features/offline/PendingSales'
 import { useGuardedSignOut } from '@/features/offline/useGuardedSignOut'
@@ -147,14 +148,18 @@ export function PortalLayout({ portal }: PortalLayoutProps) {
 
 type SidebarCommon = Omit<Parameters<typeof Sidebar>[0], 'groups'>
 
-/** The owner area's sidebar: Branches appear once they are on, as on the More screen. */
+/**
+ * The owner area's sidebar: Branches appear once they are on, and Transfers
+ * once there are two open branches, as on the More screen.
+ */
 function OwnerSidebar({ user, ...props }: SidebarCommon & { user: SessionUser | null }) {
   const settings = useBusinessSettings()
   const branches = useBranches()
   const showBranches =
     user?.role === 'owner' &&
     (settings.data?.branchesEnabled === true || (branches.data?.length ?? 0) > 1)
-  const groups: readonly NavGroup[] = sidebarNavFor('owner', user, { showBranches })
+  const showTransfers = useShowTransfers()
+  const groups: readonly NavGroup[] = sidebarNavFor('owner', user, { showBranches, showTransfers })
   return <Sidebar groups={groups} {...props} />
 }
 

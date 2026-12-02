@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   Boxes,
   ChartColumn,
   CirclePlus,
@@ -86,7 +87,7 @@ export function portalNavFor(
 export function sidebarNavFor(
   portal: Portal,
   user: { role: Role; staffRole?: StaffRole | null } | null,
-  { showBranches }: { showBranches: boolean },
+  { showBranches, showTransfers = false }: { showBranches: boolean; showTransfers?: boolean },
 ): readonly NavGroup[] {
   if (portal === 'staff') {
     return [{ label: null, items: PORTAL_NAV.staff.filter((item) => item.to !== '/staff/profile') }]
@@ -120,6 +121,9 @@ export function sidebarNavFor(
         { to: '/owner/items', label: 'Items', icon: Package },
         { to: '/owner/supplies', label: 'Supplies', icon: Boxes },
         ...(can('stock') ? [{ to: '/owner/restock', label: 'Restock', icon: Truck }] : []),
+        ...(can('view_stock') && showTransfers
+          ? [{ to: '/owner/transfers', label: 'Transfers', icon: ArrowLeftRight }]
+          : []),
         ...(can('view_stock')
           ? [{ to: '/owner/ledger', label: 'Stock ledger', icon: ScrollText }]
           : []),

@@ -8,6 +8,7 @@ import { SkeletonList } from '@/components/Skeleton'
 import { EmptyState, ErrorState } from '@/components/states'
 import { formatOrderNumber } from '@/domain/orders'
 import { adjustReasonLabel, formatDelta, movementTypeLabel } from '@/domain/stock'
+import { formatTransferNumber } from '@/domain/transfers'
 import { useSessionUser } from '@/features/auth/session'
 import { cn } from '@/lib/cn'
 import { formatDateTime } from '@/lib/dates'
@@ -18,6 +19,9 @@ function describe(move: StockMovement): string {
   // A shared supply used (or returned) by a sale says which item it was for.
   if (move.sourceItemName) parts.push(`for ${move.sourceItemName}`)
   if (move.orderNumber !== null) parts.push(`order ${formatOrderNumber(move.orderNumber)}`)
+  if (move.transferNumber !== null) {
+    parts.push(`transfer ${formatTransferNumber(move.transferNumber)}`)
+  }
   if (move.supplier) parts.push(move.supplier)
   parts.push(`by ${move.createdByName}`)
   return parts.join(' · ')
@@ -29,6 +33,9 @@ function source(move: StockMovement): string {
   if (move.sourceItemName) parts.push(`for ${move.sourceItemName}`)
   // A non-breaking space keeps "order #0051" on one line.
   if (move.orderNumber !== null) parts.push(`order\u00a0${formatOrderNumber(move.orderNumber)}`)
+  if (move.transferNumber !== null) {
+    parts.push(`transfer\u00a0${formatTransferNumber(move.transferNumber)}`)
+  }
   if (move.supplier) parts.push(move.supplier)
   if (move.note) parts.push(`“${move.note}”`)
   return parts.join(' · ')

@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   Boxes,
   CirclePlus,
   LifeBuoy,
@@ -18,6 +19,7 @@ import { useCan } from '@/features/auth/permissions'
 import { useSessionUser } from '@/features/auth/session'
 import { useBranches } from '@/features/branches/api'
 import { useBusinessSettings } from '@/features/business/api'
+import { useShowTransfers } from '@/features/transfers/api'
 import { formatDate } from '@/lib/dates'
 
 const icon = 'icon'
@@ -32,6 +34,7 @@ export default function MorePage() {
   // Branches appear once Tallybox has switched them on, or when there are already several.
   const settings = useBusinessSettings()
   const branches = useBranches()
+  const showTransfers = useShowTransfers()
   const showBranches =
     owner && (settings.data?.branchesEnabled === true || (branches.data?.length ?? 0) > 1)
 
@@ -64,6 +67,14 @@ export default function MorePage() {
             title="Supplies"
             subtitle="Bottles, caps and other stock shared by items"
           />
+          {showTransfers ? (
+            <ListItem
+              to="/owner/transfers"
+              leading={<ArrowLeftRight aria-hidden="true" className={icon} />}
+              title="Transfers"
+              subtitle="Stock moving between your branches"
+            />
+          ) : null}
           {can('view_stock') ? (
             <ListItem
               to="/owner/ledger"
