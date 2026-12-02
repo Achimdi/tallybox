@@ -19,12 +19,12 @@ export const STAFF_ROLES: readonly { value: StaffRole; label: string; descriptio
     value: 'manager',
     label: 'Manager',
     description:
-      "Runs their branches: sales, stock, deliveries and counts, voids, and their branches' staff.",
+      "Runs their branches: sales, stock, deliveries, counts and transfers, voids, and their branches' staff.",
   },
   {
     value: 'inventory',
     label: 'Inventory staff',
-    description: 'Records deliveries and stock counts. Does not sell.',
+    description: 'Records deliveries, stock counts and transfers. Does not sell.',
   },
   {
     value: 'viewer',
@@ -46,7 +46,7 @@ export function staffRoleLabel(role: StaffRole): string {
  * sell:         take and hold orders
  * view_sales:   the branch's orders, dashboard and reports
  * view_stock:   the branch's stock ledger and deliveries
- * stock:        record deliveries and stock counts
+ * stock:        record deliveries, stock counts and transfers between branches
  * void:         cancel orders
  * manage_staff: turn the branch's staff on or off, reset their passwords
  * audit:        read the branch's audit log

@@ -277,6 +277,7 @@ export type Database = {
           suspended_at: string | null
           suspended_reason: string | null
           timezone: string
+          transfer_counter: number
           trial_ends_at: string | null
         }
         Insert: {
@@ -304,6 +305,7 @@ export type Database = {
           suspended_at?: string | null
           suspended_reason?: string | null
           timezone?: string
+          transfer_counter?: number
           trial_ends_at?: string | null
         }
         Update: {
@@ -331,6 +333,7 @@ export type Database = {
           suspended_at?: string | null
           suspended_reason?: string | null
           timezone?: string
+          transfer_counter?: number
           trial_ends_at?: string | null
         }
         Relationships: []
@@ -948,6 +951,7 @@ export type Database = {
           source_item_name: string | null
           supplier: string | null
           supply_id: string | null
+          transfer_id: string | null
           type: string
           unit_cost: number | null
         }
@@ -972,6 +976,7 @@ export type Database = {
           source_item_name?: string | null
           supplier?: string | null
           supply_id?: string | null
+          transfer_id?: string | null
           type: string
           unit_cost?: number | null
         }
@@ -996,6 +1001,7 @@ export type Database = {
           source_item_name?: string | null
           supplier?: string | null
           supply_id?: string | null
+          transfer_id?: string | null
           type?: string
           unit_cost?: number | null
         }
@@ -1022,6 +1028,13 @@ export type Database = {
             referencedColumns: ['id', 'business_id']
           },
           {
+            foreignKeyName: 'stock_movements_transfer_fk'
+            columns: ['transfer_id']
+            isOneToOne: false
+            referencedRelation: 'stock_transfers'
+            referencedColumns: ['id']
+          },
+          {
             foreignKeyName: 'stock_movements_supply_fk'
             columns: ['supply_id', 'business_id']
             isOneToOne: false
@@ -1029,6 +1042,125 @@ export type Database = {
             referencedColumns: ['id', 'business_id']
           },
         ]
+      }
+      stock_transfer_lines: {
+        Row: {
+          business_id: string
+          id: string
+          item_id: string | null
+          name: string
+          position: number
+          quantity_dispatched: number | null
+          quantity_received: number | null
+          quantity_requested: number
+          supply_id: string | null
+          transfer_id: string
+        }
+        Insert: {
+          business_id: string
+          id?: string
+          item_id?: string | null
+          name: string
+          position: number
+          quantity_dispatched?: number | null
+          quantity_received?: number | null
+          quantity_requested: number
+          supply_id?: string | null
+          transfer_id: string
+        }
+        Update: {
+          business_id?: string
+          id?: string
+          item_id?: string | null
+          name?: string
+          position?: number
+          quantity_dispatched?: number | null
+          quantity_received?: number | null
+          quantity_requested?: number
+          supply_id?: string | null
+          transfer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'stock_transfer_lines_transfer_id_fkey'
+            columns: ['transfer_id']
+            isOneToOne: false
+            referencedRelation: 'stock_transfers'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      stock_transfers: {
+        Row: {
+          business_id: string
+          cancelled_at: string | null
+          cancelled_by: string | null
+          cancelled_by_name: string | null
+          client_id: string
+          created_at: string
+          created_by: string | null
+          created_by_name: string
+          discrepancy_note: string | null
+          dispatched_at: string | null
+          dispatched_by: string | null
+          dispatched_by_name: string | null
+          from_branch_id: string
+          id: string
+          note: string | null
+          received_at: string | null
+          received_by: string | null
+          received_by_name: string | null
+          status: string
+          to_branch_id: string
+          transfer_number: number
+        }
+        Insert: {
+          business_id: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          cancelled_by_name?: string | null
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          created_by_name: string
+          discrepancy_note?: string | null
+          dispatched_at?: string | null
+          dispatched_by?: string | null
+          dispatched_by_name?: string | null
+          from_branch_id: string
+          id?: string
+          note?: string | null
+          received_at?: string | null
+          received_by?: string | null
+          received_by_name?: string | null
+          status?: string
+          to_branch_id: string
+          transfer_number: number
+        }
+        Update: {
+          business_id?: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          cancelled_by_name?: string | null
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string
+          discrepancy_note?: string | null
+          dispatched_at?: string | null
+          dispatched_by?: string | null
+          dispatched_by_name?: string | null
+          from_branch_id?: string
+          id?: string
+          note?: string | null
+          received_at?: string | null
+          received_by?: string | null
+          received_by_name?: string | null
+          status?: string
+          to_branch_id?: string
+          transfer_number?: number
+        }
+        Relationships: []
       }
       supplies: {
         Row: {
@@ -1204,6 +1336,7 @@ export type Database = {
       archive_item: { Args: { p_item_id: string }; Returns: undefined }
       archive_supply: { Args: { p_supply_id: string }; Returns: undefined }
       business_code_available: { Args: { p_code: string }; Returns: boolean }
+      cancel_transfer: { Args: { p_transfer_id: string }; Returns: undefined }
       create_branch: {
         Args: {
           p_address: string
@@ -1211,6 +1344,16 @@ export type Database = {
           p_code: string
           p_name: string
           p_phone: string
+        }
+        Returns: string
+      }
+      create_transfer: {
+        Args: {
+          p_client_id: string
+          p_from_branch_id: string
+          p_lines: Json
+          p_note: string
+          p_to_branch_id: string
         }
         Returns: string
       }
@@ -1255,6 +1398,10 @@ export type Database = {
       }
       delete_item: { Args: { p_item_id: string }; Returns: string }
       delete_supply: { Args: { p_supply_id: string }; Returns: string }
+      dispatch_transfer: {
+        Args: { p_lines?: Json; p_transfer_id: string }
+        Returns: undefined
+      }
       discard_held_order: {
         Args: { p_held_order_id: string }
         Returns: undefined
@@ -1267,6 +1414,11 @@ export type Database = {
         Args: { p_key: string; p_max: number; p_window_seconds: number }
         Returns: boolean
       }
+      receive_transfer: {
+        Args: { p_discrepancy_note: string; p_lines: Json; p_transfer_id: string }
+        Returns: undefined
+      }
+      transfer_branches: { Args: never; Returns: Json }
       record_restock: {
         Args: {
           p_branch_id?: string

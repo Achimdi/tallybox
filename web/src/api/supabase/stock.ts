@@ -82,7 +82,7 @@ const movementRow = z.object({
   item_name: z.string(),
   source_item_id: z.string().nullable(),
   source_item_name: z.string().nullable(),
-  type: z.enum(['opening', 'sale', 'void', 'restock', 'adjustment']),
+  type: z.enum(['opening', 'sale', 'void', 'restock', 'adjustment', 'transfer_out', 'transfer_in']),
   delta: z.number(),
   quantity_before: z.number(),
   quantity_after: z.number(),
@@ -97,6 +97,8 @@ const movementRow = z.object({
   date_key: z.string(),
   created_at: z.string(),
   order: z.object({ order_number: z.coerce.number() }).nullable().optional(),
+  transfer_id: z.string().nullable(),
+  transfer: z.object({ transfer_number: z.coerce.number() }).nullable().optional(),
 })
 
 const byName = <Row extends { name: string }>(a: Row, b: Row) => a.name.localeCompare(b.name)
@@ -485,7 +487,7 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
       let query = client
         .from('stock_movements')
         .select(
-          'id, branch_id, item_id, supply_id, item_name, source_item_id, source_item_name, type, delta, quantity_before, quantity_after, reason, note, order_id, restock_id, supplier, unit_cost, created_by, created_by_name, date_key, created_at, order:orders!stock_movements_order_fk(order_number)',
+          'id, branch_id, item_id, supply_id, item_name, source_item_id, source_item_name, type, delta, quantity_before, quantity_after, reason, note, order_id, restock_id, transfer_id, supplier, unit_cost, created_by, created_by_name, date_key, created_at, order:orders!stock_movements_order_fk(order_number), transfer:stock_transfers!stock_movements_transfer_fk(transfer_number)',
           { count: 'exact' },
         )
       if (filter.branchId) query = query.eq('branch_id', filter.branchId)
@@ -524,6 +526,8 @@ export function createStockApi(client: TallyboxClient, options: SupabaseApiOptio
           orderId: row.order_id,
           orderNumber: row.order?.order_number ?? null,
           restockId: row.restock_id,
+          transferId: row.transfer_id,
+          transferNumber: row.transfer?.transfer_number ?? null,
           supplier: row.supplier,
           unitCost: row.unit_cost,
           createdById: row.created_by,

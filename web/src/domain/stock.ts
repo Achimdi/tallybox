@@ -2,11 +2,13 @@
  * Stock rules: what can change an item's quantity, and how it is described.
  *
  * Quantity only ever changes together with a ledger entry (a stock movement):
- * an opening count, a sale, a void, a restock or an adjustment. So every
- * item's quantity always equals the sum of its ledger.
+ * an opening count, a sale, a void, a restock, an adjustment, or stock sent to
+ * or received from another branch. So every item's quantity at a branch
+ * always equals the sum of that branch's ledger.
  */
 
-export type MovementType = 'opening' | 'sale' | 'void' | 'restock' | 'adjustment'
+export type MovementType =
+  'opening' | 'sale' | 'void' | 'restock' | 'adjustment' | 'transfer_out' | 'transfer_in'
 
 export const MOVEMENT_TYPES: readonly { value: MovementType; label: string }[] = [
   { value: 'opening', label: 'Opening stock' },
@@ -14,6 +16,8 @@ export const MOVEMENT_TYPES: readonly { value: MovementType; label: string }[] =
   { value: 'void', label: 'Void' },
   { value: 'restock', label: 'Restock' },
   { value: 'adjustment', label: 'Adjustment' },
+  { value: 'transfer_out', label: 'Transfer out' },
+  { value: 'transfer_in', label: 'Transfer in' },
 ]
 
 export function movementTypeLabel(type: MovementType): string {

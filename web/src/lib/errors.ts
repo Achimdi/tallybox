@@ -156,6 +156,22 @@ const USER_MESSAGES = {
     title: 'A held order still has this item',
     description: 'Remove it from the held order, or discard the hold, then delete it.',
   },
+  in_transfer: {
+    title: 'A transfer still has this',
+    description: 'Receive or cancel the transfer between branches first, then delete it.',
+  },
+  transfer_dispatched: {
+    title: 'This transfer was already sent',
+    description: 'Only a transfer that has not been sent can be cancelled. Receive it instead.',
+  },
+  transfer_not_dispatched: {
+    title: "This transfer hasn't been sent yet",
+    description: 'The sending branch sends it first; then it can be received.',
+  },
+  transfer_cancelled: {
+    title: 'This transfer was cancelled',
+    description: 'Nothing was sent. Start a new transfer if the stock is still needed.',
+  },
   branch_inactive: {
     title: 'This branch is closed',
     description: 'Choose an open branch, or ask the owner to open this one again.',

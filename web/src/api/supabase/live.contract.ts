@@ -12,6 +12,7 @@ import {
 } from '../contract/orders.contract'
 import { describeOwnerContract } from '../contract/owner.contract'
 import { describeSuppliesContract } from '../contract/supplies.contract'
+import { describeTransfersContract } from '../contract/transfers.contract'
 import type { SignInInput, TallyboxApi } from '../types'
 import { memorySessionStorage } from './client'
 import { createSupabaseApi } from './index'
@@ -181,6 +182,13 @@ if (ready) {
   const rolesShop = sharedShop()
   describeRolesContract('supabase', async () => ({
     ...(await rolesShop()),
+    developer: { portal: 'owner', ...developer },
+  }))
+
+  // Transfers too: they change staff roles and branches as the tests run.
+  const transfersShop = sharedShop()
+  describeTransfersContract('supabase', async () => ({
+    ...(await transfersShop()),
     developer: { portal: 'owner', ...developer },
   }))
 

@@ -518,6 +518,7 @@ export async function createSeed(now: Date = new Date()): Promise<MockDb> {
     orders: [...sales.orders, ...drinks.orders, ...lekki.orders],
     heldOrders: sales.heldOrders,
     restocks: sales.restocks,
+    transfers: [],
     rateLimits: {},
   }
 }

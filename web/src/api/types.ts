@@ -23,6 +23,7 @@ import type { DaySummary, ItemSales } from '@/domain/reports'
 import type { ReportRange, SalesReport } from '@/domain/salesReport'
 import type { AdjustReason, MovementType, RestockLine } from '@/domain/stock'
 import type { SupplyUse } from '@/domain/supplies'
+import type { LineQuantity, TransferLineInput, TransferStatus } from '@/domain/transfers'
 
 // ---------------------------------------------------------------------------
 // Sessions
@@ -361,6 +362,9 @@ export interface StockMovement {
   orderId: string | null
   orderNumber: number | null
   restockId: string | null
+  /** For stock sent to or received from another branch: the transfer. */
+  transferId: string | null
+  transferNumber: number | null
   supplier: string | null
   unitCost: number | null
   createdById: string | null
@@ -412,6 +416,112 @@ export interface AdjustInput {
   note: string
   /** Where the count was made; expectedQuantity is that branch's. Default: the main branch. */
   branchId?: string | null
+}
+
+// ---------------------------------------------------------------------------
+// Stock transfers between branches (owners, managers and inventory staff)
+// ---------------------------------------------------------------------------
+
+export interface StockTransferLine {
+  id: string
+  /** Exactly one of itemId and supplyId is set. */
+  itemId: string | null
+  supplyId: string | null
+  /** The item's or supply's name when the transfer was made. */
+  name: string
+  quantityRequested: number
+  /** Null until dispatched. */
+  quantityDispatched: number | null
+  /** Null until received; what was sent and did not arrive is written off. */
+  quantityReceived: number | null
+}
+
+export interface StockTransfer {
+  id: string
+  /** Per business, from 1: shown as TR-0001. */
+  number: number
+  fromBranchId: string
+  toBranchId: string
+  status: TransferStatus
+  note: string | null
+  /** Why less arrived than was sent. */
+  discrepancyNote: string | null
+  createdById: string | null
+  createdByName: string
+  createdAt: string
+  dispatchedByName: string | null
+  dispatchedAt: string | null
+  receivedByName: string | null
+  receivedAt: string | null
+  cancelledByName: string | null
+  cancelledAt: string | null
+  lines: StockTransferLine[]
+}
+
+export interface TransferInput {
+  /** Chosen by the app once per form: saving twice never makes two transfers. */
+  clientId: string
+  fromBranchId: string
+  toBranchId: string
+  note: string
+  lines: TransferLineInput[]
+}
+
+export interface TransferFilter {
+  /** 'open': pending or in transit. */
+  status?: TransferStatus | 'open'
+  /** Transfers from or to this branch. */
+  branchId?: string
+  offset?: number
+  limit?: number
+}
+
+/** A branch as transfers name it: staff may not see every branch otherwise. */
+export interface TransferBranch {
+  id: string
+  name: string
+  active: boolean
+  isDefault: boolean
+}
+
+export interface TransfersApi {
+  /**
+   * Every branch of the business by name (closed ones too), the main branch
+   * first: to pick where stock goes and to name both ends of a transfer. For
+   * owners and staff who may see stock.
+   */
+  branches(): Promise<TransferBranch[]>
+  /**
+   * Newest first. Each person sees the transfers from or to the branches whose
+   * stock they may see (owners: all).
+   */
+  list(filter: TransferFilter): Promise<Page<StockTransfer>>
+  get(transferId: string): Promise<StockTransfer>
+  /**
+   * Starts a transfer between two open branches of the business. Nothing moves
+   * yet. Needs stock permission at either branch (so a branch can ask for
+   * stock); items must count their own stock and be on sale.
+   */
+  create(input: TransferInput): Promise<StockTransfer>
+  /**
+   * The sending branch sends it: its stock goes down now. Each line may send
+   * less than was asked for, never more (all of it when no lines are given).
+   * Refused with insufficient_stock (details.problems) when the branch has
+   * too little. Sending one already sent changes nothing.
+   */
+  dispatch(input: { transferId: string; lines?: LineQuantity[] }): Promise<StockTransfer>
+  /**
+   * The receiving branch counts what arrived: its stock goes up by that. Less
+   * than was sent needs an explanation; the rest is written off as lost.
+   * Receiving one already received changes nothing.
+   */
+  receive(input: {
+    transferId: string
+    lines: LineQuantity[]
+    discrepancyNote: string
+  }): Promise<StockTransfer>
+  /** Only before it is dispatched (transfer_dispatched after). */
+  cancel(transferId: string): Promise<StockTransfer>
 }
 
 export interface StockApi {
@@ -868,6 +978,7 @@ export interface TallyboxApi {
   orders: OrdersApi
   held: HeldOrdersApi
   stock: StockApi
+  transfers: TransfersApi
   supplies: SuppliesApi
   reports: ReportsApi
   business: BusinessApi

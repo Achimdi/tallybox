@@ -8,6 +8,7 @@ import { createTallyboxClient, type SupabaseApiOptions } from './client'
 import { createOrdersApi } from './orders'
 import { createReportsApi } from './reports'
 import { createStockApi } from './stock'
+import { createTransfersApi } from './transfers'
 
 /**
  * The Supabase implementation of TallyboxApi, in parts that each pass the same
@@ -57,6 +58,7 @@ export function createSupabaseApi(
     orders,
     held,
     stock,
+    transfers: createTransfersApi(client, options),
     supplies,
     reports,
     business,
@@ -114,6 +116,15 @@ function notConfigured(): TallyboxApi {
     },
     held: { list: notYet, save: notYet, discard: notYet },
     stock: { restock: notYet, adjust: notYet, movements: notYet },
+    transfers: {
+      branches: notYet,
+      list: notYet,
+      get: notYet,
+      create: notYet,
+      dispatch: notYet,
+      receive: notYet,
+      cancel: notYet,
+    },
     supplies: {
       list: notYet,
       costs: notYet,

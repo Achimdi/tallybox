@@ -73,6 +73,13 @@ import {
   STOCK_LIMITS,
   type MovementType,
 } from '@/domain/stock'
+import {
+  dispatchProblem,
+  isOpenTransfer,
+  receiveProblem,
+  TRANSFER_LIMITS,
+  transferLinesProblem,
+} from '@/domain/transfers'
 import { addDays, dateKey, isDateKey, isValidTimeZone } from '@/lib/dates'
 import { deviceId as browserDeviceId } from '@/lib/device'
 import { AppError, type AppErrorCode } from '@/lib/errors'
@@ -94,6 +101,7 @@ import type {
   Order,
   Page,
   StockMovement,
+  StockTransfer,
   Supply,
 } from '../types'
 import { hashPassword, newSalt, passwordMatches } from './passwords'
@@ -112,6 +120,7 @@ import {
   type MockStaffBranch,
   type MockStockMovement,
   type MockSupply,
+  type MockTransfer,
   type MockUser,
 } from './store'
 
@@ -921,6 +930,64 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
     return { kind: 'supply', record: supply }
   }
 
+  /** A transfer this person may see: from or to a branch whose stock they may see. */
+  function visibleTransfer(
+    db: MockDb,
+    business: MockBusiness,
+    user: MockUser,
+    transferId: string,
+  ): MockTransfer {
+    const transfer = db.transfers.find(
+      (candidate) => candidate.id === transferId && candidate.businessId === business.id,
+    )
+    const visible = branchIdsWhere(db, user, 'view_stock')
+    if (
+      !transfer ||
+      (!visible.includes(transfer.fromBranchId) && !visible.includes(transfer.toBranchId))
+    ) {
+      fail('not_found')
+    }
+    return transfer
+  }
+
+  /** The item or supply a transfer line moves (archived ones too: they are already on their way). */
+  function transferTarget(db: MockDb, line: MockTransfer['lines'][number]): StockTarget {
+    if (line.itemId) {
+      return { kind: 'item', record: db.items.find((item) => item.id === line.itemId)! }
+    }
+    return { kind: 'supply', record: db.supplies.find((supply) => supply.id === line.supplyId)! }
+  }
+
+  function toTransfer(transfer: MockTransfer): StockTransfer {
+    return {
+      id: transfer.id,
+      number: transfer.number,
+      fromBranchId: transfer.fromBranchId,
+      toBranchId: transfer.toBranchId,
+      status: transfer.status,
+      note: transfer.note,
+      discrepancyNote: transfer.discrepancyNote,
+      createdById: transfer.createdBy,
+      createdByName: transfer.createdByName,
+      createdAt: transfer.createdAt,
+      dispatchedByName: transfer.dispatchedByName,
+      dispatchedAt: transfer.dispatchedAt,
+      receivedByName: transfer.receivedByName,
+      receivedAt: transfer.receivedAt,
+      cancelledByName: transfer.cancelledByName,
+      cancelledAt: transfer.cancelledAt,
+      lines: transfer.lines.map((line) => ({ ...line })),
+    }
+  }
+
+  /** The transfers (any status) with a line for this item or supply. */
+  const transfersWith = (db: MockDb, key: StockKey) =>
+    db.transfers.filter((transfer) =>
+      transfer.lines.some((line) =>
+        'itemId' in key ? line.itemId === key.itemId : line.supplyId === key.supplyId,
+      ),
+    )
+
   function toMovement(db: MockDb, move: MockStockMovement): StockMovement {
     return {
       id: move.id,
@@ -941,6 +1008,10 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         ? (db.orders.find((order) => order.id === move.orderId)?.orderNumber ?? null)
         : null,
       restockId: move.restockId,
+      transferId: move.transferId ?? null,
+      transferNumber: move.transferId
+        ? (db.transfers.find((transfer) => transfer.id === move.transferId)?.number ?? null)
+        : null,
       supplier: move.supplier,
       unitCost: move.unitCost,
       createdById: move.createdBy,
@@ -1503,13 +1574,18 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         if (db.heldOrders.some((held) => held.lines.some((line) => line.itemId === itemId))) {
           fail('in_held_order')
         }
+        if (transfersWith(db, { itemId }).some((transfer) => isOpenTransfer(transfer.status))) {
+          fail('in_transfer')
+        }
+        // Sold, or ever moved between branches: its records stay.
         const sold =
           db.orders.some((order) => order.lines.some((line) => line.itemId === itemId)) ||
           db.stockMovements.some(
             (move) =>
               (move.itemId === itemId || move.sourceItemId === itemId) &&
               (move.type === 'sale' || move.type === 'void'),
-          )
+          ) ||
+          transfersWith(db, { itemId }).length > 0
         if (sold) {
           // Its sales stay on the books: it only leaves the lists. Stock left goes to 0.
           for (const row of db.branchStock.filter(
@@ -1734,9 +1810,13 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
         if (usedBy.some((use) => !db.items.find((item) => item.id === use.itemId)?.removedAt)) {
           fail('supply_in_use')
         }
-        const used = db.stockMovements.some(
-          (move) => move.supplyId === supplyId && (move.type === 'sale' || move.type === 'void'),
-        )
+        const transfers = transfersWith(db, { supplyId })
+        if (transfers.some((transfer) => isOpenTransfer(transfer.status))) fail('in_transfer')
+        // Used by a sale, or ever moved between branches: its records stay.
+        const used =
+          db.stockMovements.some(
+            (move) => move.supplyId === supplyId && (move.type === 'sale' || move.type === 'void'),
+          ) || transfers.length > 0
         if (used) {
           for (const row of db.branchStock.filter(
             (entry) => entry.supplyId === supplyId && entry.quantity > 0,
@@ -1887,6 +1967,219 @@ export function createMockApi(options: MockApiOptions = {}): TallyboxApi {
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
           .map((move) => toMovement(db, move))
         return page(rows, filter.offset, filter.limit)
+      },
+    },
+
+    transfers: {
+      async branches() {
+        const db = await begin()
+        const { user, business } = requireMember(db, ['owner', 'staff'])
+        if (user.role !== 'owner' && !roleCan(roleOf(user), 'view_stock')) {
+          fail('permission_denied')
+        }
+        return db.branches
+          .filter((branch) => branch.businessId === business.id)
+          .sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name))
+          .map((branch) => ({
+            id: branch.id,
+            name: branch.name,
+            active: branch.active,
+            isDefault: branch.isDefault,
+          }))
+      },
+
+      async list(filter) {
+        const db = await begin()
+        const { user, business } = requireMember(db, ['owner', 'staff'])
+        // Transfers from or to the branches whose stock this person may see.
+        const visible = branchIdsWhere(db, user, 'view_stock')
+        if (visible.length === 0) fail('permission_denied')
+        const rows = db.transfers
+          .filter(
+            (transfer) =>
+              transfer.businessId === business.id &&
+              (visible.includes(transfer.fromBranchId) || visible.includes(transfer.toBranchId)) &&
+              (!filter.branchId ||
+                transfer.fromBranchId === filter.branchId ||
+                transfer.toBranchId === filter.branchId) &&
+              (!filter.status ||
+                (filter.status === 'open'
+                  ? isOpenTransfer(transfer.status)
+                  : transfer.status === filter.status)),
+          )
+          .sort((a, b) => b.number - a.number)
+          .map(toTransfer)
+        return page(rows, filter.offset, filter.limit)
+      },
+
+      async get(transferId) {
+        const db = await begin()
+        const { user, business } = requireMember(db, ['owner', 'staff'])
+        return toTransfer(visibleTransfer(db, business, user, transferId))
+      },
+
+      async create(input) {
+        const db = await begin()
+        const { user, business } = requireMember(db, ['owner', 'staff'])
+        if (!input.clientId) fail('validation')
+        // Already saved: a retry or a double tap makes nothing twice.
+        const existing = db.transfers.find(
+          (transfer) => transfer.businessId === business.id && transfer.clientId === input.clientId,
+        )
+        if (existing) return toTransfer(existing)
+
+        const note = optional(input.note, TRANSFER_LIMITS.noteMax)
+        if (
+          !input.fromBranchId ||
+          !input.toBranchId ||
+          input.fromBranchId === input.toBranchId ||
+          transferLinesProblem(input.lines) !== null
+        ) {
+          fail('validation')
+        }
+        const from = branchForAction(db, business, input.fromBranchId)
+        const to = branchForAction(db, business, input.toBranchId)
+        // Either branch may start it: the sender, or the branch asking for stock.
+        if (user.role !== 'owner') {
+          const allowed = branchIdsWhere(db, user, 'stock')
+          if (!allowed.includes(from.id) && !allowed.includes(to.id)) fail('permission_denied')
+        }
+        const targets = input.lines.map((line) => stockTarget(db, business, line))
+
+        const at = now().toISOString()
+        const transfer: MockTransfer = {
+          id: `transfer-${crypto.randomUUID()}`,
+          businessId: business.id,
+          number: db.transfers.filter((entry) => entry.businessId === business.id).length + 1,
+          clientId: input.clientId,
+          fromBranchId: from.id,
+          toBranchId: to.id,
+          status: 'pending',
+          note,
+          discrepancyNote: null,
+          createdBy: user.id,
+          createdByName: user.displayName,
+          createdAt: at,
+          dispatchedByName: null,
+          dispatchedAt: null,
+          receivedByName: null,
+          receivedAt: null,
+          cancelledByName: null,
+          cancelledAt: null,
+          lines: input.lines.map((line, index) => ({
+            id: `transfer-line-${crypto.randomUUID()}`,
+            itemId: line.itemId ?? null,
+            supplyId: line.supplyId ?? null,
+            name: targets[index]!.record.name,
+            quantityRequested: line.quantity,
+            quantityDispatched: null,
+            quantityReceived: null,
+          })),
+        }
+        db.transfers.push(transfer)
+        store.write(db)
+        return toTransfer(transfer)
+      },
+
+      async dispatch(input) {
+        const db = await begin()
+        const { user, business } = requireMember(db, ['owner', 'staff'])
+        const transfer = visibleTransfer(db, business, user, input.transferId)
+        requireAt(db, user, transfer.fromBranchId, 'stock')
+        // Sent already (a double tap): nothing moves twice.
+        if (transfer.status === 'in_transit' || transfer.status === 'received') {
+          return toTransfer(transfer)
+        }
+        if (transfer.status === 'cancelled') fail('transfer_cancelled')
+        const from = branchForAction(db, business, transfer.fromBranchId)
+        branchForAction(db, business, transfer.toBranchId)
+        const sent =
+          input.lines ??
+          transfer.lines.map((line) => ({ lineId: line.id, quantity: line.quantityRequested }))
+        if (dispatchProblem(transfer.lines, sent) !== null) fail('validation')
+        const quantities = new Map(sent.map((entry) => [entry.lineId, entry.quantity]))
+
+        // Enough at the sending branch for every line, or nothing is sent.
+        const problems = transfer.lines
+          .map((line) => {
+            const key: StockKey = line.itemId
+              ? { itemId: line.itemId }
+              : { supplyId: line.supplyId! }
+            const available = quantityAt(db, from.id, key)
+            const quantity = quantities.get(line.id) ?? 0
+            return { ...key, name: line.name, requested: quantity, available }
+          })
+          .filter((problem) => problem.requested > problem.available)
+        if (problems.length > 0) fail('insufficient_stock', { problems })
+
+        for (const line of transfer.lines) {
+          const quantity = quantities.get(line.id) ?? 0
+          line.quantityDispatched = quantity
+          if (quantity === 0) continue
+          moveStock(db, business, user, from, transferTarget(db, line), 'transfer_out', -quantity, {
+            transferId: transfer.id,
+          })
+        }
+        transfer.status = 'in_transit'
+        transfer.dispatchedByName = user.displayName
+        transfer.dispatchedAt = now().toISOString()
+        store.write(db)
+        return toTransfer(transfer)
+      },
+
+      async receive(input) {
+        const db = await begin()
+        const { user, business } = requireMember(db, ['owner', 'staff'])
+        const transfer = visibleTransfer(db, business, user, input.transferId)
+        requireAt(db, user, transfer.toBranchId, 'stock')
+        // Received already (a double tap): nothing is added twice.
+        if (transfer.status === 'received') return toTransfer(transfer)
+        if (transfer.status === 'cancelled') fail('transfer_cancelled')
+        if (transfer.status === 'pending') fail('transfer_not_dispatched')
+        const to = branchForAction(db, business, transfer.toBranchId)
+        if (receiveProblem(transfer.lines, input.lines, input.discrepancyNote) !== null) {
+          fail('validation')
+        }
+        const quantities = new Map(input.lines.map((entry) => [entry.lineId, entry.quantity]))
+        const short = transfer.lines.some(
+          (line) => (quantities.get(line.id) ?? 0) < (line.quantityDispatched ?? 0),
+        )
+
+        for (const line of transfer.lines) {
+          const quantity = quantities.get(line.id) ?? 0
+          line.quantityReceived = quantity
+          if (quantity === 0) continue
+          moveStock(db, business, user, to, transferTarget(db, line), 'transfer_in', quantity, {
+            transferId: transfer.id,
+          })
+        }
+        transfer.status = 'received'
+        transfer.discrepancyNote = short
+          ? optional(input.discrepancyNote, TRANSFER_LIMITS.discrepancyNoteMax)
+          : null
+        transfer.receivedByName = user.displayName
+        transfer.receivedAt = now().toISOString()
+        store.write(db)
+        return toTransfer(transfer)
+      },
+
+      async cancel(transferId) {
+        const db = await begin()
+        const { user, business } = requireMember(db, ['owner', 'staff'])
+        const transfer = visibleTransfer(db, business, user, transferId)
+        if (user.role !== 'owner') {
+          const allowed = branchIdsWhere(db, user, 'stock')
+          if (!allowed.includes(transfer.fromBranchId) && !allowed.includes(transfer.toBranchId)) {
+            fail('permission_denied')
+          }
+        }
+        if (transfer.status === 'cancelled') return toTransfer(transfer)
+        if (transfer.status !== 'pending') fail('transfer_dispatched')
+        transfer.status = 'cancelled'
+        transfer.cancelledByName = user.displayName
+        transfer.cancelledAt = now().toISOString()
+        store.write(db)
+        return toTransfer(transfer)
       },
     },
 

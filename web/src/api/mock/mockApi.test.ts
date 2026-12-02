@@ -4,6 +4,7 @@ import { createTestApi, DEMO } from '@/test/mockApi'
 import { describeAccountsContract } from '../contract/accounts.contract'
 import { describeBranchesContract } from '../contract/branches.contract'
 import { describeRolesContract } from '../contract/roles.contract'
+import { describeTransfersContract } from '../contract/transfers.contract'
 import { describeOrdersContract } from '../contract/orders.contract'
 import { describeOwnerContract } from '../contract/owner.contract'
 import { describeSuppliesContract } from '../contract/supplies.contract'
@@ -206,6 +207,18 @@ describeBranchesContract('mock', async () => {
 })
 
 describeRolesContract('mock', async () => {
+  const test = createTestApi()
+  return Promise.resolve({
+    api: test.api,
+    otherBrowser: test.otherBrowser,
+    owner: DEMO.owner,
+    staffA: DEMO.staff,
+    staffB: { ...DEMO.staff, username: 'bola' },
+    developer: DEMO.developer,
+  })
+})
+
+describeTransfersContract('mock', async () => {
   const test = createTestApi()
   return Promise.resolve({
     api: test.api,

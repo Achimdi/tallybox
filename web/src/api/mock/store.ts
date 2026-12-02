@@ -17,7 +17,7 @@ import type { StaffRole } from '@/domain/permissions'
 
 export const STORAGE_KEY = 'tb.demo.v1'
 // Bump when the shape changes: older demo data in a browser is then replaced by the new seed.
-const VERSION = 7
+const VERSION = 8
 
 export interface MockBusiness {
   id: string
@@ -225,6 +225,8 @@ export interface MockStockMovement {
   note: string | null
   orderId: string | null
   restockId: string | null
+  /** Stock sent to or received from another branch. Missing in data from before transfers. */
+  transferId?: string | null
   supplier: string | null
   unitCost: number | null
   createdBy: string | null
@@ -300,6 +302,37 @@ export interface MockRestock {
   createdAt: string
 }
 
+/** One transfer between two branches. Its stock moves are 'transfer_out' and 'transfer_in' entries. */
+export interface MockTransfer {
+  id: string
+  businessId: string
+  number: number
+  clientId: string
+  fromBranchId: string
+  toBranchId: string
+  status: 'pending' | 'in_transit' | 'received' | 'cancelled'
+  note: string | null
+  discrepancyNote: string | null
+  createdBy: string
+  createdByName: string
+  createdAt: string
+  dispatchedByName: string | null
+  dispatchedAt: string | null
+  receivedByName: string | null
+  receivedAt: string | null
+  cancelledByName: string | null
+  cancelledAt: string | null
+  lines: {
+    id: string
+    itemId: string | null
+    supplyId: string | null
+    name: string
+    quantityRequested: number
+    quantityDispatched: number | null
+    quantityReceived: number | null
+  }[]
+}
+
 export interface MockDb {
   version: typeof VERSION
   businesses: MockBusiness[]
@@ -318,6 +351,7 @@ export interface MockDb {
   orders: MockOrder[]
   heldOrders: MockHeldOrder[]
   restocks: MockRestock[]
+  transfers: MockTransfer[]
   rateLimits: RateCounters
 }
 
