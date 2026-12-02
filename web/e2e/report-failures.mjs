@@ -57,6 +57,17 @@ async function pageAtFailure(result) {
   return firstLines(kept.join('\n'), MAX_PAGE_LINES)
 }
 
+/** Lines of browser output about a crash. */
+function crashLinesOf(text) {
+  return plain(text)
+    .split('\n')
+    .filter((line) =>
+      /crash|abort|assert|out of memory|\boom\b|sigsegv|sigkill|sigabrt|killed|channel error/i.test(
+        line,
+      ),
+    )
+}
+
 const failures = []
 async function collect(suite, titles) {
   for (const spec of suite.specs ?? []) {
@@ -67,12 +78,17 @@ async function collect(suite, titles) {
       const messages = (last?.errors ?? []).map((error) => error.message)
       const error = messages.length > 0 ? messages.join('\n\n') : 'No error message'
       const page = await pageAtFailure(last)
+      // With DEBUG=pw:browser, the browser's own output lands in the test's stderr.
+      const crashes = crashLinesOf((last?.stderr ?? []).map((entry) => entry.text ?? '').join(''))
       failures.push({
         title: `[${test.projectName}] ${[...titles, spec.title].join(' › ')}`,
         file: spec.file,
         line: spec.line,
         message: [
           firstLines(plain(error), MAX_ERROR_LINES),
+          ...(crashes.length > 0
+            ? ['', 'Browser output:', firstLines(crashes.join('\n'), MAX_CRASH_LINES)]
+            : []),
           ...(page ? ['', 'The page then:', page] : []),
         ].join('\n'),
       })
@@ -104,13 +120,7 @@ if (browserLogPath) {
   } catch {
     // No browser output was kept.
   }
-  const crashLines = plain(log)
-    .split('\n')
-    .filter((line) =>
-      /crash|abort|assert|out of memory|\boom\b|sigsegv|sigkill|sigabrt|killed|channel error/i.test(
-        line,
-      ),
-    )
+  const crashLines = crashLinesOf(log)
   if (crashLines.length > 0) {
     console.log(
       `::error title=Browser output about crashes (${crashLines.length} lines)::${escapeData(
