@@ -59,6 +59,14 @@ jobs:
       - run: npm ci
       - run: npx -w web playwright install --with-deps chromium firefox webkit
       - run: npm run test:e2e
+      # One annotation per failed test (readable without signing in to GitHub).
+      - name: Summarise failed tests
+        if: failure()
+        working-directory: web
+        run: |
+          if [ -f test-results/e2e-results.json ]; then
+            node e2e/report-failures.mjs test-results/e2e-results.json
+          fi
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -81,9 +89,17 @@ jobs:
       - run: npm run db:test:local
       # The real thing: Postgres with Supabase's auth schema, in Docker.
       # Applies every migration from scratch, then runs the same test files.
-      - run: npx supabase db start
       # On failure, the failing lines also become annotations: the GitHub API
       # shows those without signing in, while job logs need a signed-in account.
+      - name: npx supabase db start
+        shell: bash
+        run: |
+          set -o pipefail
+          npx supabase db start 2>&1 | tee db-start.log || {
+            { grep -iE "error|fail|refused|denied|timed out" db-start.log || tail -n 10 db-start.log; } |
+              head -10 | sed 's/^/::error::/'
+            exit 1
+          }
       - name: npx supabase test db
         shell: bash
         run: |
